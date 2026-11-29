@@ -136,7 +136,7 @@ async function handleFeedback(request: Request, env: AppEnv, ctx: ExecutionConte
     .bind(record.id, record.createdAt, record.screen, record.body)
     .run();
 
-  ctx.waitUntil(notifySlack(env.SLACK_WEBHOOK_URL, record));
+  ctx.waitUntil(notifySlack({ token: env.SLACK_BOT_TOKEN, channel: env.SLACK_CHANNEL_ID }, record));
   return json(201, { ok: true });
 }
 

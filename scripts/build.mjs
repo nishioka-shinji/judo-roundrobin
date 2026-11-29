@@ -20,6 +20,10 @@ function productionProblems() {
   if (!db || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(db.database_id ?? "")) {
     problems.push('database_id of the DB binding in wrangler.toml is missing. Set it from "terraform -chdir=infra/cloudflare output -raw d1_feedback_database_id".');
   }
+  const channel = vars.SLACK_CHANNEL_ID ?? "";
+  if (typeof channel !== "string" || (channel !== "" && !/^[CG][A-Z0-9]{8,}$/.test(channel))) {
+    problems.push('SLACK_CHANNEL_ID in wrangler.toml [vars] must be empty or a Slack channel ID that starts with C or G (upper-case letters and digits only).');
+  }
   if (vars.DISABLE_COUNTRY_CHECK === "true") problems.push("DISABLE_COUNTRY_CHECK must not be true in production.");
   if ("TURNSTILE_SKIP_ACTION_CHECK" in vars) problems.push("TURNSTILE_SKIP_ACTION_CHECK must not be set in production.");
   const wanted = readFileSync(new URL("../mise.toml", import.meta.url), "utf8").match(/^node\s*=\s*"([^"]+)"/m)?.[1];

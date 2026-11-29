@@ -9,15 +9,15 @@
   `database_id` は output `d1_feedback_database_id` で取得し、`wrangler.toml` のトップレベルの D1 バインディング（`binding = "DB"`）の `database_id` に設定する。テーブル定義（マイグレーション）は Terraform ではなく wrangler で管理する。`lifecycle.prevent_destroy` を付けているので、`terraform destroy` や作り直しになる変更は失敗する。
 - Turnstile ウィジェット `judo-roundrobin-feedback`（フィードバックフォーム）
 
-  許可ドメインは `judo-roundrobin.muso-lab.dev` だけ。サイトキーは output `turnstile_feedback_sitekey` で取得し、`wrangler.toml` の `[vars] TURNSTILE_SITE_KEY` に設定する。シークレットは output `turnstile_feedback_secret`（sensitive）で取得し、`npm run secret:turnstile` で Worker の secret に入れる。
+  許可ドメインは `judo-score.muso-lab.dev` だけ。サイトキーは output `turnstile_feedback_sitekey` で取得し、`wrangler.toml` の `[vars] TURNSTILE_SITE_KEY` に設定する。シークレットは output `turnstile_feedback_secret`（sensitive）で取得し、`npm run secret:turnstile` で Worker の secret に入れる。
 
 ## 管理対象外
 
 以下は Terraform の管理対象に**含めない**。
 
-- **Workers script 本体（`judo`）**: Cloudflare の Git 連携（Workers Builds）が `main` への push のたびにデプロイする。Terraform が同じリソースを管理すると、デプロイ時の差分と apply 時の差分が競合する。
+- **Workers script 本体（`judo-score`）**: Cloudflare の Git 連携（Workers Builds）が `main` への push のたびにデプロイする。Terraform が同じリソースを管理すると、デプロイ時の差分と apply 時の差分が競合する。
 - **Workers Builds の接続**（GitHub リポジトリ、production branch、ビルド設定、ビルド用 API トークン）: ダッシュボードで設定する。手順はリポジトリ直下の `AGENTS.md`「初回のセットアップ」。
-- **Workers custom domain `judo-roundrobin.muso-lab.dev`** と、それに伴って作られる DNS レコード・証明書: `wrangler.toml` の `routes`（`custom_domain = true`）で wrangler がデプロイ時に作る。
+- **Workers custom domain `judo-score.muso-lab.dev`** と、それに伴って作られる DNS レコード・証明書: `wrangler.toml` の `routes`（`custom_domain = true`）で wrangler がデプロイ時に作る。
 - **Worker の secret**（`TURNSTILE_SECRET_KEY`、`SLACK_BOT_TOKEN`）: 初回だけ `npm run secret:turnstile` / `npm run secret:slack` で手動で入れる。Slack の Bot トークンは Terraform に渡さない。
 - **Slack App**（Bot と通知先チャンネルへの招待）: Slack 側で作る。手順はリポジトリ直下の `AGENTS.md`「初回のセットアップ」。
 - **ゾーン `muso-lab.dev`**: 同じアカウントに既にある前提で、このリポジトリでは触らない。

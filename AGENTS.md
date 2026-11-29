@@ -1,0 +1,222 @@
+# AGENTS.md
+
+少年柔道部の部内試合用「柔道 総当たり戦」アプリ（簡易版）。Cloudflare Workers 1つで静的アセットとフィードバック API を配信する。
+
+## 構成
+
+- `public/`: 静的アセット（`index.html`、`app.css`、`robots.txt`、`_headers`、`.assetsignore`、`404.html`）。`public/app.js` はビルド成果物で git 管理しない
+- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ）は DOM に依存しない。画面は `main.ts`
+- `src/shared/`: フロントと Worker の両方で使うもの。`feedback.ts`（フィードバック入力の検証）と `turnstile.ts`（Turnstile の action）
+- `src/worker/`: `POST /api/feedback` だけを持つ Worker。`/api/*` 以外は Worker を通らず静的アセットだけで返る（`run_worker_first = ["/api/*"]`、`not_found_handling = "404-page"`）
+- `migrations/`: D1 マイグレーション（`wrangler d1 migrations`）
+- `infra/cloudflare/`: Terraform（D1 データベースと Turnstile ウィジェット）。管理対象と管理対象外は `infra/cloudflare/README.md`
+- `.github/workflows/ci.yml`: PR と `main` への push で typecheck・test・build と Terraform の fmt・validate を確かめる
+- `scripts/`: `build.mjs`（フロントのビルド。`--production` で本番に必要な値がそろっているかを確かめる）、`put-secret.mjs`（Worker の secret を空や形式違いのまま入れないための設定スクリプト）
+- `wrangler.toml`: トップレベルが本番、`[env.dev]` がローカル開発・テスト用（Turnstile テストキー、国制限と Turnstile の action 確認の無効化フラグ、本番と別名の D1 `judo-roundrobin-feedback-dev`）
+
+## 検証コマンド
+
+すべてリポジトリのルートで打つ。
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run db:migrate:local
+npm run dev
+terraform -chdir=infra/cloudflare fmt -check
+terraform -chdir=infra/cloudflare init -backend=false && terraform -chdir=infra/cloudflare validate
+```
+
+- `npm test` は vitest。API のテストは `@cloudflare/vitest-plugin`（旧 `@cloudflare/vitest-pool-workers`）で workerd 上のローカル D1 と Rate Limiting バインディングを使う。`wrangler.toml` の `env.dev` を読む
+- `npm run build` は `public/app.js` を作る。本番の `TURNSTILE_SITE_KEY` が空だと警告を出し、フィードバック送信を無効にしたビルドになる。本番用の確認つきビルド（`--production`）は「デプロイ」の節
+- `npm run dev` は `CLOUDFLARE_ENV=dev wrangler dev`。`http://localhost:8787` で起動し、Turnstile は Cloudflare 公式のテスト用キー（どのトークンでも成功）を使う。国制限の無効化フラグは、ホスト名が `localhost` / `127.0.0.1` / `[::1]` のときだけ効く。dev の D1 は本番と別名なので、`--remote` を付けても本番の D1 にはつながらない
+
+## デプロイ
+
+本番へのデプロイは Cloudflare の Git 連携（Workers Builds）が行う。`main` に push される（PR をマージする）たびに、Workers Builds が `npx wrangler deploy` を実行する。手元から `wrangler deploy` は打たない。PR では GitHub Actions（`.github/workflows/ci.yml`）が typecheck・test・build と Terraform の fmt・validate を確かめる。
+
+`main` へは PR 経由でしか入れない。Workers Builds は GitHub Actions の結果を待たずにデプロイするので、CI を通ったものだけが `main` に入ることが本番の安全の前提になる。GitHub の ruleset で `main` に次をかけている。
+
+- 直接の push・強制 push・ブランチの削除を禁止する
+- PR を必須にする（承認は 0 件でよい）
+- ステータスチェック `Typecheck, test and build` と `Terraform fmt and validate`（`ci.yml` の job 名）の成功を必須にする。job の `name` を変えるときは ruleset の必須チェックも同時に変える。変えないと、どの PR もマージできなくなる
+
+Workers Builds の設定:
+
+| 項目 | 値 |
+|---|---|
+| Git repository | このリポジトリ |
+| Production branch（Branch control） | `main` |
+| Enable Preview Builds（非本番ブランチのビルド） | 無効 |
+| Build command | 空欄 |
+| Deploy command | `npx wrangler deploy`（既定のまま。`[env.dev]` があるので環境を指定していないという警告が出るが、トップレベルの本番設定でデプロイする） |
+| Root directory | 空欄（リポジトリ直下） |
+| API token | 既定（Create new token） |
+| Build variables | `NODE_VERSION` = `mise.toml` の `node` と同じ値（今は `26.13.1`）。`CLOUDFLARE_ENV` は入れない |
+
+- 依存関係は Workers Builds が `package-lock.json` を見て npm で入れる
+- `wrangler deploy` は先に `wrangler.toml` の `[build]`（`node scripts/build.mjs --production`）を実行する。トップレベル（本番）の設定でビルドするときは、次のどれかに当たるとビルドが失敗し、デプロイしない。値が入るまで、壊れた本番が出ることはない。`npm run dev`（`CLOUDFLARE_ENV=dev`）も同じ `[build]` を通るが、dev の設定では確かめない
+  - `TURNSTILE_SITE_KEY` が空か、Turnstile のテスト用キー
+  - D1 バインディング `DB` の `database_id` が空
+  - `DISABLE_COUNTRY_CHECK = "true"`、`TURNSTILE_SKIP_ACTION_CHECK` がある
+  - Node.js の版が `mise.toml` と違う（`NODE_VERSION` の設定漏れ）
+- `preview_urls = false`、`workers_dev = false` のまま。PR ごとの Preview は作らない
+- D1 のマイグレーションはデプロイコマンドに含めず、`main` にマージ済みの SQL を手で当てる（下の「マイグレーション」）。理由: Workers Builds の既定の API トークンには D1 の権限がなく、含めるには D1 を編集できるトークンを別に作って渡すことになる。マイグレーションは取り消せない変更なので、マージのたびに自動で当てるより、人が中身を見て当てるほうがよい。今のマイグレーションは1本だけで、頻度も低い
+
+公開してよい値（Turnstile の site key、D1 の `database_id`）は `wrangler.toml` に書いてコミットする。site key は HTML に埋め込まれて誰でも見られる値で、`database_id` は API トークンがなければ使えない。秘密の値（Turnstile の secret、Slack の Webhook URL）は Worker の secret に置き、リポジトリにもビルド変数にも置かない。secret はデプロイしても消えない。
+
+コマンドはすべてリポジトリのルートで打つ（`cd` しない）。`CLOUDFLARE_ENV` は設定しない（設定すると dev 環境を操作する）。
+
+### 初回のセットアップ
+
+前提: `muso-lab.dev` が Cloudflare のゾーンとして同じアカウントにある。手元の wrangler は `npx wrangler login` 済みか、`CLOUDFLARE_API_TOKEN` を設定してある。
+
+1. インフラを作る
+
+   ```sh
+   cp infra/cloudflare/terraform.tfvars.example infra/cloudflare/terraform.tfvars
+   export CLOUDFLARE_API_TOKEN=...
+   terraform -chdir=infra/cloudflare init
+   terraform -chdir=infra/cloudflare plan
+   terraform -chdir=infra/cloudflare apply
+   ```
+
+   `terraform.tfvars` の `account_id` を自分のアカウント ID に書き換えてから plan する。管理対象は `infra/cloudflare/README.md`。
+
+2. 値を `wrangler.toml` に入れて PR を作る（まだマージしない）
+
+   ```sh
+   terraform -chdir=infra/cloudflare output -raw turnstile_feedback_sitekey
+   terraform -chdir=infra/cloudflare output -raw d1_feedback_database_id
+   ```
+
+   1行目の値をトップレベルの `[vars] TURNSTILE_SITE_KEY` に、2行目の値をトップレベルの `[[d1_databases]]`（`binding = "DB"`）の `database_id` に入れる。`[env.dev]` 側は変えない。入れたら手元で次が通ることを確かめる。
+
+   ```sh
+   node scripts/build.mjs --production
+   npx wrangler deploy --dry-run
+   ```
+
+3. 本番 D1 にマイグレーションを当てる
+
+   手順2のブランチで打つ。このブランチが変えるのは公開値だけで、当てる SQL（`migrations/0001_create_feedback.sql`）は `main` にマージ済みのもの。
+
+   ```sh
+   npx wrangler d1 migrations list DB --remote
+   npx wrangler d1 migrations apply DB --remote
+   npx wrangler d1 migrations list DB --remote
+   ```
+
+   1回目の `list` に `0001_create_feedback.sql` だけが出ること、2回目の `list` が「適用待ちなし」になることを確かめる。
+
+4. secret を入れる
+
+   ```sh
+   npm run secret:turnstile
+   pbpaste | npm run secret:slack
+   ```
+
+   - `secret:turnstile` は `terraform output -raw turnstile_feedback_secret` の値を読み、空か Turnstile の secret の形（`0x` で始まる）でなければ何も入れずに失敗する。テスト用の secret（`1x…` `2x…`）も弾く
+   - `secret:slack` は Slack の Incoming Webhook の URL を標準入力から受け取る。標準入力が端末なら、打った文字を表示しない入力欄で受け取る。空か `https://hooks.slack.com/services/` で始まらなければ何も入れずに失敗する。未設定のままなら通知を飛ばして保存だけする
+   - どちらも入れたあと `wrangler secret list` に名前が出ることを確かめ、出なければ失敗する。値はコマンドの引数にも画面にも出さない
+   - Worker がまだないときは、wrangler が中身のない Worker `judo-roundrobin` を作ってから secret を入れる（ルートは付かない）。次の手順で、この Worker にリポジトリをつなぐ
+   - Worker は `TURNSTILE_SECRET_KEY` がないとすべての送信を 403 にし、ログに `TURNSTILE_SECRET_KEY is not configured` を出す
+
+5. Workers Builds をつなぐ（ダッシュボード）
+
+   1. Workers & Pages → `judo-roundrobin` → Settings → Build → Git repository の Connect を押し、GitHub を選ぶ。初めてなら Cloudflare の GitHub App をこのリポジトリに入れる
+   2. リポジトリを選び、上の「Workers Builds の設定」の表どおりに Build command・Deploy command・Root directory・API token を入れる。Worker 名は `wrangler.toml` の `name`（`judo-roundrobin`）と同じであること
+   3. Branch control で Production branch を `main` にし、Enable Preview Builds を外す
+   4. Build variables and secrets に `NODE_VERSION` を入れる（値は `mise.toml` の `node`）
+   5. 保存する
+
+   つないだ直後に、Workers Builds が今の `main` をビルドして失敗と表示されることがある。この時点の `main` は site key と `database_id` が空なので、`node scripts/build.mjs --production` が止めているだけで、何もデプロイされていない。手順6のマージで成功するので、そのままでよい
+
+6. 初回デプロイを確かめる
+
+   手順2の PR をマージする。Workers Builds のビルドが成功し、ログで `node scripts/build.mjs --production` のあとに `wrangler deploy` が終わっていることを、ダッシュボードの Deployments（または Builds）で見る。そのあと次を確かめる。
+
+   - `https://judo-roundrobin.muso-lab.dev/` が開き、custom domain が付いている（Settings → Domains & Routes）
+   - custom domain の作成でビルドが失敗したとき（ビルドログの `wrangler deploy` の終わりに、`judo-roundrobin.muso-lab.dev` についての権限エラーや、既存の DNS レコードとの衝突が出る）は、次のとおりにする。Worker 本体のアップロードが済んでいても、ドメインが付かないので外からは届かない
+     1. 既存の DNS レコードとの衝突なら、ダッシュボードの `muso-lab.dev` → DNS → Records で `judo-roundrobin` の A・AAAA・CNAME レコードを消す
+     2. Workers & Pages → `judo-roundrobin` → Settings → Domains & Routes → Add → Custom domain で `judo-roundrobin.muso-lab.dev` を手で付ける
+     3. Deployments（または Builds）で失敗したビルドを Retry する。wrangler は、同じ Worker に付いている custom domain をそのまま使う
+     4. Retry でも権限エラーが出るなら、ビルドログに出ている権限を、Workers Builds の API トークン（Settings → Build → API token）に足すか、その権限を持つ自分のトークンに切り替えてから Retry する
+   - フィードバックを1件送って、Slack に届くことと D1 に入ることを確かめる（下の「フィードバックの見方」）
+   - ログに IP アドレスや User-Agent が残っていないことを確かめる。`wrangler.toml` で invocation log（リクエストのヘッダや `cf` の情報を含む）を `[observability.logs] invocation_logs = false` で止め、traces も無効、URL のクエリ文字列は `redact_query_string = true` で消している。Worker が自分で出すログはステータス・フィードバックの ID・パスだけ。ダッシュボードの Workers & Pages → `judo-roundrobin` → Observability（Logs / Events）で、送信した時刻の記録を開き、`cf-connecting-ip`、`user-agent`、`x-real-ip` などのヘッダや IP アドレスが出ていないこと、出ているのが `console.error` の行だけであることを見る
+   - `npx wrangler tail` はその場でヘッダを流すが、保存はされない。ゾーンのセキュリティイベントや Analytics など、Worker の外で Cloudflare が持つ記録は対象外
+
+### マイグレーション
+
+本番 D1 に当てるのは、レビューと CI を通って `main` に入った SQL だけにする。PR のブランチにある、まだマージしていない SQL は本番に当てない。そのため、マイグレーションとそれを使うコードは別の PR に分ける。
+
+後方互換（今の本番のコードが、当てたあとのスキーマでもそのまま動く）なマイグレーションだけを、コードより先に出す。テーブル・列・インデックスを足す変更がこれに当たる。足す列は NULL を許すか `DEFAULT` を付ける。列やテーブルを消す変更は後方互換ではないので、下の「消す変更」の順にする。名前や型を変える、制約をきつくするときは、新しい列を足す（足す変更）→ コードを新しい列に切り替える → 古い列を消す（消す変更）の3つに分ける。
+
+足す変更:
+
+1. マイグレーションだけの PR を作る（`migrations/` に SQL を足し、コードは変えない）。`npm run db:migrate:local` と `npm test` が通ることを確かめる
+2. レビューと CI が通ったらマージする。Workers Builds のデプロイが走るが、コードは同じなので動きは変わらない
+3. 最新の `main` で、当てる前の状態を記録してから当てる
+
+   ```sh
+   git switch main && git pull
+   npx wrangler d1 time-travel info judo-roundrobin-feedback
+   npx wrangler d1 migrations list DB --remote
+   npx wrangler d1 migrations apply DB --remote
+   npx wrangler d1 migrations list DB --remote
+   ```
+
+   `time-travel info` が出す bookmark を控えておく（戻すときに `npx wrangler d1 time-travel restore judo-roundrobin-feedback --bookmark=<bookmark>` で使う）。当てる前の `list` に今回の SQL だけが出ること、当てたあとの `list` が「適用待ちなし」になることを確かめる
+4. 新しいスキーマを使うコードの PR を作ってマージする
+
+消す変更:
+
+1. 消すものを使わなくなるコードの PR をマージし、デプロイが成功したことを確かめる
+2. そのあとで、消すマイグレーションだけの PR を作ってマージし、上の手順3で当てる
+
+### 通常時
+
+- PR を作ると GitHub Actions の CI が走る。CI が通ればマージでき、マージすると Workers Builds が本番にデプロイする。手で打つコマンドはない
+- secret を変えるときだけ、初回と同じ `npm run secret:turnstile` / `npm run secret:slack` を打つ。すぐに本番に効き、デプロイは要らない
+- Workers Builds のビルドが失敗したら、本番は前のデプロイのまま動き続ける。ログはダッシュボードの Deployments（または Builds）で見る
+
+## フィードバック API
+
+`POST /api/feedback`、JSON `{ "screen": "", "body": "...", "turnstileToken": "..." }`。CORS ヘッダは返さない。
+
+| 順 | 条件 | 応答 |
+|---|---|---|
+| 1 | POST 以外 | 405 |
+| 2 | `request.cf.country` が `JP` 以外 | 403 `forbidden_region` |
+| 3 | `CF-Connecting-IP`（IPv6 は /64）ごとに 1分3回を超えた | 429 |
+| 4 | Content-Type が `application/json` 以外、または charset が UTF-8 以外 | 415 |
+| 5 | 本文が 8KB を超える | 413 |
+| 6 | JSON でない、screen が選択肢か空でない、body が前後空白を除いて 1〜2000 文字でない、制御文字（改行・タブ以外）や `\p{Cf}` `\p{Cs}`（単独サロゲート）`\p{Zl}` `\p{Zp}` を含む | 400 |
+| 7 | Turnstile の siteverify が失敗、または hostname が `TURNSTILE_EXPECTED_HOSTNAME`、action が `src/shared/turnstile.ts` の `TURNSTILE_ACTION`（`feedback`。フロントも同じ値を使う）と一致しない。dev だけは Turnstile のテストキーが action を返さないので `TURNSTILE_SKIP_ACTION_CHECK = "true"` で action を見ない | 403 `verification_failed` |
+| 8 | 全体で 1分30回を超えた（Turnstile に通ったものだけを数える） | 429 |
+| 9 | D1 に保存し、`ctx.waitUntil` で Slack に通知 | 201 |
+
+- 全体の上限は Turnstile に通った送信だけを数えるので、Turnstile を解かないリクエストをいくら送っても正規の送信は止まらない。siteverify の呼び出し回数は IP ごとの上限で抑える
+- D1 の `feedback` テーブルは `id`、`created_at`（UTC の ISO 8601）、`screen`、`body` だけを持つ。IP アドレスや User-Agent は保存しない
+- Slack には、システムが付ける項目（画面・日時・ID）を plain_text の欄に、利用者の本文をコードブロック（`verbatim`）に分けて送る。本文の `&` `<` `>` はエスケープし、バッククォートは `ˋ` に置き換えてコードブロックから抜け出せないようにしている。リンク・メンション・書式は効かない
+
+## 運用の注意
+
+- 試合データは端末（ブラウザ）の localStorage にだけ保存される。キーは `judo-roundrobin:v1`。別の端末や別のブラウザとは共有されず、ブラウザのデータを消すと消える。結果を残したいときは「結果をコピー」で LINE などに貼ってもらう
+- 同じブラウザで複数のタブを開いたときは、保存の直前に localStorage を読み直し、試合単位でマージしてから書く。別のタブの変更は `storage` イベントで画面に反映する。入力中の欄・フォーカス・開いている入力画面は保ち、日本語入力の変換中は変換が終わってから反映する
+- 保存できる試合は 500 件まで。上限では「試合作成」を押せなくなり、画面で知らせる。有効のポイントは 99、入力の履歴は新しい 1000 件までに抑える。どれも読み込み時の検証と同じ値
+- 保存形式を変えるときはキーのバージョンを上げる。読み込み時にスキーマを検証し、壊れたデータなら「データを消して初めからやり直す」画面を出す
+- フィードバックの見方: Slack に通知される。過去分は D1 で見る
+
+  ```sh
+  npx wrangler d1 execute judo-roundrobin-feedback --remote --command "SELECT created_at, screen, body FROM feedback ORDER BY created_at DESC LIMIT 50"
+  ```
+
+- 検索避けとして `robots.txt` で全拒否し、HTML に `noindex` を入れ、静的アセット（`public/_headers`）と API の両方に `X-Robots-Tag: noindex` と CSP などのセキュリティヘッダを付けている。CSP で外部に許可しているのは Turnstile（`challenges.cloudflare.com`）と Google Fonts だけ
+
+## 規約
+
+- ソースコードと設定ファイルにコメントや docstring を書かない。理由や経緯はコミットメッセージと PR 本文に書く
+- 秘密情報とアカウント ID をリポジトリに書かない（公開リポジトリ）

@@ -28,11 +28,10 @@
 
 ## 認証
 
-`provider "cloudflare"` は `var.cloudflare_api_token`（デフォルト `null`）を参照する。`null` のままなら provider が環境変数 `CLOUDFLARE_API_TOKEN` を読む。トークンには D1 の編集と Turnstile の編集の権限が要る。トークンは macOS のキーチェーン（サービス名 `cloudflare-api-token-muso-lab`）から渡す。
+`provider "cloudflare"` は `var.cloudflare_api_token`（デフォルト `null`）を参照する。`null` のままなら provider が環境変数 `CLOUDFLARE_API_TOKEN` を読む。トークンには D1 の編集と Turnstile の編集の権限が要る。トークンは環境変数 `TF_VAR_cloudflare_api_token` で、コマンドの前に付けてその1回だけ渡す。例: macOS のキーチェーンにサービス名 `cloudflare-api-token-muso-lab` で入れているなら次のとおり。
 
 ```sh
-export TF_VAR_cloudflare_api_token=$(security find-generic-password -s cloudflare-api-token-muso-lab -w)
-terraform -chdir=infra/cloudflare plan
+TF_VAR_cloudflare_api_token=$(security find-generic-password -s cloudflare-api-token-muso-lab -w) terraform -chdir=infra/cloudflare plan
 ```
 
 `account_id` は `terraform.tfvars`（git 管理しない）に書く。ひな形は `terraform.tfvars.example`。

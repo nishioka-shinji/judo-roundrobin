@@ -14,5 +14,5 @@ provider "cloudflare" {
 }
 
 locals {
-  site_host = "judo-roundrobin.muso-lab.dev"
+  site_host = "judo-score.muso-lab.dev"
 }

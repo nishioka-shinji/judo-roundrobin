@@ -5,7 +5,7 @@ import { TURNSTILE_ACTION } from "../src/shared/turnstile";
 import { SLACK_POST_MESSAGE_URL } from "../src/worker/slack";
 import { SITEVERIFY_URL } from "../src/worker/turnstile";
 
-const PROD_URL = "https://judo-roundrobin.muso-lab.dev/api/feedback";
+const PROD_URL = "https://judo-score.muso-lab.dev/api/feedback";
 const SLACK = { SLACK_BOT_TOKEN: "xoxb-test-ok", SLACK_CHANNEL_ID: "C0TEST" };
 
 let seq = 0;
@@ -367,7 +367,7 @@ describe("other API requests", () => {
   });
 
   it("returns 404 for unknown API paths", async () => {
-    const res = await call(new Request("https://judo-roundrobin.muso-lab.dev/api/other"));
+    const res = await call(new Request("https://judo-score.muso-lab.dev/api/other"));
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "not_found" });
   });

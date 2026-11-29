@@ -1,0 +1,75 @@
+name = "judo-roundrobin"
+main = "src/worker/index.ts"
+compatibility_date = "2026-11-20"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "judo-roundrobin.muso-lab.dev", custom_domain = true }
+]
+
+[build]
+command = "node scripts/build.mjs --production"
+
+[assets]
+directory = "./public"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "judo-roundrobin-feedback"
+database_id = ""
+migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "FEEDBACK_IP_LIMITER"
+namespace_id = "7301"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "FEEDBACK_GLOBAL_LIMITER"
+namespace_id = "7302"
+simple = { limit = 30, period = 60 }
+
+[vars]
+TURNSTILE_SITE_KEY = ""
+TURNSTILE_EXPECTED_HOSTNAME = "judo-roundrobin.muso-lab.dev"
+DISABLE_COUNTRY_CHECK = "false"
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false
+
+[env.dev]
+workers_dev = false
+preview_urls = false
+routes = []
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "judo-roundrobin-feedback-dev"
+migrations_dir = "migrations"
+
+[[env.dev.ratelimits]]
+name = "FEEDBACK_IP_LIMITER"
+namespace_id = "7301"
+simple = { limit = 3, period = 60 }
+
+[[env.dev.ratelimits]]
+name = "FEEDBACK_GLOBAL_LIMITER"
+namespace_id = "7302"
+simple = { limit = 30, period = 60 }
+
+[env.dev.vars]
+TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA"
+TURNSTILE_EXPECTED_HOSTNAME = "example.com"
+TURNSTILE_SKIP_ACTION_CHECK = "true"
+DISABLE_COUNTRY_CHECK = "true"

@@ -1,0 +1,11 @@
+export interface AppEnv {
+  DB: D1Database;
+  FEEDBACK_IP_LIMITER: RateLimit;
+  FEEDBACK_GLOBAL_LIMITER: RateLimit;
+  TURNSTILE_SITE_KEY: string;
+  TURNSTILE_EXPECTED_HOSTNAME: string;
+  TURNSTILE_SKIP_ACTION_CHECK?: string;
+  DISABLE_COUNTRY_CHECK?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  SLACK_WEBHOOK_URL?: string;
+}

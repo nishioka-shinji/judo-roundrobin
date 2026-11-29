@@ -207,6 +207,7 @@ Workers Builds の設定:
 ### 通常時
 
 - PR を作ると GitHub Actions の CI が走る。CI が通ればマージでき、マージすると Workers Builds が本番にデプロイする。手で打つコマンドはない
+- Worker の名前を変えるときは、先にダッシュボードで名前を変え、`wrangler.toml` の `name` を同じ名前にした PR をマージする。名前を変えると Workers Builds の接続が外れ、そのマージではビルドが走らない。Settings → Builds でつなぎ直し（表の設定と `NODE_VERSION` を入れ直す）、次に `main` へ push されたときから自動デプロイに戻る。secret と custom domain は名前を変えても引き継がれる
 - secret を変えるときだけ、初回と同じ `npm run secret:turnstile` / `npm run secret:slack` を打つ。すぐに本番に効き、デプロイは要らない
 - Slack の Bot トークンが漏れたとき（`chat:write` だけでも、Bot が入っているチャンネルと App の DM に Bot の名前で投稿できる）は、すぐに入れ替える。Token Rotation は無効なので、入れ替える手段はこれだけ
   1. api.slack.com/apps → この App → OAuth & Permissions → Revoke All OAuth Tokens で古いトークンを無効にする。そのあと Install App → Reinstall to Workspace で入れ直し、新しい Bot User OAuth Token を得る。入れ直すと Bot はチャンネルから外れることがあるので、通知先のチャンネルにいるかを確かめ、いなければ `/invite @judo-roundrobin` で招待し直す

@@ -71,13 +71,13 @@ Workers Builds の設定:
 
 ### 初回のセットアップ
 
-前提: `muso-lab.dev` が Cloudflare のゾーンとして同じアカウントにある。手元の wrangler は `npx wrangler login` 済みか、`CLOUDFLARE_API_TOKEN` を設定してある。
+前提: `muso-lab.dev` が Cloudflare のゾーンとして同じアカウントにある。API トークン（D1 Edit・Turnstile Edit・Workers Scripts Edit）を macOS のキーチェーンにサービス名 `cloudflare-api-token-muso-lab` で入れてある（`security add-generic-password -a "$USER" -s cloudflare-api-token-muso-lab -w`）。wrangler を使う手順では `export CLOUDFLARE_API_TOKEN=$(security find-generic-password -s cloudflare-api-token-muso-lab -w)` で渡す。
 
 1. インフラを作る
 
    ```sh
    cp infra/cloudflare/terraform.tfvars.example infra/cloudflare/terraform.tfvars
-   export CLOUDFLARE_API_TOKEN=...
+   export TF_VAR_cloudflare_api_token=$(security find-generic-password -s cloudflare-api-token-muso-lab -w)
    terraform -chdir=infra/cloudflare init
    terraform -chdir=infra/cloudflare plan
    terraform -chdir=infra/cloudflare apply

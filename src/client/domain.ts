@@ -118,6 +118,12 @@ export function stats(m: Match): StatRow[] {
 
 export const playedCount = (m: Match): number => Object.keys(m.res).length;
 
+export const progressLabel = (m: Match): string => {
+  const done = playedCount(m);
+  const all = totalBouts(m.names.length);
+  return done >= all ? "全試合終了" : `${done}/${all}試合済`;
+};
+
 export const playerName = (m: Match, i: number): string => m.names[i] || letter(i);
 
 export function nextUnplayed(m: Match, after: number): number | undefined {

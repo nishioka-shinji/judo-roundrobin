@@ -1,3 +1,5 @@
+import { feedbackScreenLabel } from "../shared/feedback";
+
 export interface FeedbackRecord {
   id: string;
   createdAt: string;
@@ -21,7 +23,7 @@ export interface SlackPayload {
 }
 
 export const SLACK_BODY_CHUNK = 2900;
-const TITLE = "柔道 総当たり戦: フィードバックが届きました";
+const TITLE = "柔道試合アプリ: フィードバックが届きました";
 
 export const escapeSlackText = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -61,7 +63,7 @@ export function buildSlackPayload(fb: FeedbackRecord, channel: string): SlackPay
       { type: "header", text: plain(TITLE) },
       {
         type: "section",
-        fields: [plain(`画面: ${fb.screen || "（未選択）"}`), plain(`日時: ${toJst(fb.createdAt)}`), plain(`ID: ${fb.id}`)],
+        fields: [plain(`画面: ${feedbackScreenLabel(fb.screen) || "（未選択）"}`), plain(`日時: ${toJst(fb.createdAt)}`), plain(`ID: ${fb.id}`)],
       },
       { type: "context", elements: [plain("以下は利用者が書いた本文です（リンクや書式は無効にしています）")] },
       ...bodyBlocks,

@@ -1,4 +1,5 @@
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1422);--ink:light-dark(#141821,#eef1f7);--sub:light-dark(#5a6170,#a7aec0);--ind:light-dark(#1f3c88,#3f63c9);--indk:light-dark(#16295e,#1a2954);--red:light-dark(#d7261e,#ff5a50);--line:light-dark(#d9dde6,#2a3247);--soft:light-dark(#f3f5fa,#171e30)}
+html{touch-action:manipulation}
+:root{color-scheme:light;--bg:#ffffff;--ink:#141821;--sub:#5a6170;--ind:#1f3c88;--indk:#16295e;--red:#d7261e;--line:#d9dde6;--soft:#f3f5fa}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
@@ -84,6 +85,10 @@ table.rr{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .bout{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:14px 0 6px;text-align:center}
 .bout .pn{font-weight:900;font-size:20px;overflow-wrap:anywhere}
 .bout .vs{color:var(--sub);font-weight:700}
+.bout .bno{grid-column:1/-1;color:var(--ind);font-weight:700;font-size:15px}
+.bout.flash{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:color-mix(in srgb,var(--ind) 22%,var(--bg))}to{background:var(--bg)}}
+@media (prefers-reduced-motion:reduce){.bout.flash{animation:none}}
 .side{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .side .col{display:grid;gap:8px}
 .side button,.draw{font:inherit;font-weight:700;font-size:14px;min-height:56px;border:1.5px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
@@ -106,6 +111,12 @@ table.rr{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .cnt button:disabled{opacity:.3;cursor:default}
 .cnt.s .cl{color:var(--red)}
 .sh{font-size:13px;color:var(--sub);font-weight:700;margin:12px 0 6px}
+.sA{--sc:var(--red)}
+.sB{--sc:var(--ind)}
+.bout .pn.sA,.bout .pn.sB{color:var(--sc)}
+.who{margin:0;font-weight:900;font-size:15px;color:var(--sc);text-align:center;overflow-wrap:anywhere}
+.cnts.sA .cnt,.cnts.sB .cnt,.side .col.sA button,.side .col.sB button{border-color:color-mix(in srgb,var(--sc) 45%,var(--line));background:color-mix(in srgb,var(--sc) 6%,var(--soft))}
+.side .col.sA button.cur,.side .col.sB button.cur{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 30%,var(--bg));box-shadow:inset 0 0 0 1.5px var(--sc)}
 .btn:disabled{opacity:.4;cursor:default}
 .prog{font-size:13px;color:var(--sub);font-weight:500}
 .start{width:100%;min-height:56px;font-size:18px;margin-top:14px}

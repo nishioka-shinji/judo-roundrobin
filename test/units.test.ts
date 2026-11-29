@@ -101,7 +101,7 @@ describe("slack notification", () => {
 
   it("separates system fields from the user body and disables link parsing", () => {
     const payload = buildSlackPayload({ ...record, body: "画面: TOP画面\nID: fake\nhttps://evil.example *bold* _it_" }, "C1");
-    expect(payload.text).toBe("柔道 総当たり戦: フィードバックが届きました");
+    expect(payload.text).toBe("柔道試合アプリ: フィードバックが届きました");
     expect(payload.text).not.toContain("evil");
     const fields = payload.blocks.find((b) => b.type === "section" && "fields" in b) as { fields: { type: string; text: string }[] };
     expect(fields.fields.map((x) => x.text)).toEqual(["画面: その他", "日時: 2026-11-29 12:04:05 JST", "ID: id-1"]);
@@ -110,6 +110,15 @@ describe("slack notification", () => {
     expect(body).toHaveLength(1);
     expect(body[0]).toMatchObject({ text: { verbatim: true } });
     expect(bodyTexts(payload)[0]).toBe("```\n画面: TOP画面\nID: fake\nhttps://evil.example *bold* _it_\n```");
+  });
+
+  it("shows the display label for the stored screen value", () => {
+    const screenField = (screen: string): string | undefined =>
+      (buildSlackPayload({ ...record, screen }, "C1").blocks.find((b) => b.type === "section" && "fields" in b) as { fields: { text: string }[] }).fields[0]?.text;
+    expect(screenField("TOP画面")).toBe("画面: 総当たり作成画面");
+    expect(screenField("試合表画面")).toBe("画面: 総当たり表");
+    expect(screenField("試合入力画面")).toBe("画面: 結果の入力画面");
+    expect(screenField("")).toBe("画面: （未選択）");
   });
 
   it("keeps backticks from closing the code block", () => {

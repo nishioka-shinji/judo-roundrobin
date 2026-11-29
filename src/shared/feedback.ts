@@ -1,5 +1,15 @@
 export const FEEDBACK_SCREENS = ["TOP画面", "試合表画面", "試合入力画面", "その他"] as const;
 export type FeedbackScreen = (typeof FEEDBACK_SCREENS)[number] | "";
+export const FEEDBACK_SCREEN_LABELS: Record<(typeof FEEDBACK_SCREENS)[number], string> = {
+  TOP画面: "総当たり作成画面",
+  試合表画面: "総当たり表",
+  試合入力画面: "結果の入力画面",
+  その他: "その他",
+};
+
+export function feedbackScreenLabel(screen: string): string {
+  return isFeedbackScreen(screen) && screen ? FEEDBACK_SCREEN_LABELS[screen] : screen;
+}
 export const FEEDBACK_BODY_MAX = 2000;
 
 export type FeedbackError = "shape" | "screen" | "body_empty" | "body_too_long" | "body_chars";

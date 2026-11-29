@@ -149,13 +149,13 @@ Workers Builds の設定:
    - `secret:turnstile` は `terraform output -raw turnstile_feedback_secret` の値を読み、空か Turnstile の secret の形（`0x` で始まる）でなければ何も入れずに失敗する。テスト用の secret（`1x…` `2x…`）も弾く
    - `secret:slack` は Bot User OAuth Token を `SLACK_BOT_TOKEN` に入れる。端末で打つと、打った文字を表示しない入力欄で受け取る（`pbpaste | npm run secret:slack` のように標準入力から渡してもよい）。空か `xoxb-` で始まらなければ何も入れずに失敗する。未設定のままなら通知を飛ばして保存だけする
    - どちらも入れたあと `wrangler secret list` に名前が出ることを確かめ、出なければ失敗する。値はコマンドの引数にも画面にも出さない
-   - Worker がまだないときは、wrangler が中身のない Worker `judo-roundrobin` を作ってから secret を入れる（ルートは付かない）。次の手順で、この Worker にリポジトリをつなぐ
+   - Worker がまだないときは、wrangler が中身のない Worker `judo` を作ってから secret を入れる（ルートは付かない）。次の手順で、この Worker にリポジトリをつなぐ
    - Worker は `TURNSTILE_SECRET_KEY` がないとすべての送信を 403 にし、ログに `TURNSTILE_SECRET_KEY is not configured` を出す
 
 5. Workers Builds をつなぐ（ダッシュボード）
 
-   1. Workers & Pages → `judo-roundrobin` → Settings → Build → Git repository の Connect を押し、GitHub を選ぶ。初めてなら Cloudflare の GitHub App をこのリポジトリに入れる
-   2. リポジトリを選び、上の「Workers Builds の設定」の表どおりに Build command・Deploy command・Root directory・API token を入れる。Worker 名は `wrangler.toml` の `name`（`judo-roundrobin`）と同じであること
+   1. Workers & Pages → `judo` → Settings → Build → Git repository の Connect を押し、GitHub を選ぶ。初めてなら Cloudflare の GitHub App をこのリポジトリに入れる
+   2. リポジトリを選び、上の「Workers Builds の設定」の表どおりに Build command・Deploy command・Root directory・API token を入れる。Worker 名は `wrangler.toml` の `name`（`judo`）と同じであること
    3. Branch control で Production branch を `main` にし、Enable Preview Builds を外す
    4. Build variables and secrets に `NODE_VERSION` を入れる（値は `mise.toml` の `node`）
    5. 保存する
@@ -169,11 +169,11 @@ Workers Builds の設定:
    - `https://judo-roundrobin.muso-lab.dev/` が開き、custom domain が付いている（Settings → Domains & Routes）
    - custom domain の作成でビルドが失敗したとき（ビルドログの `wrangler deploy` の終わりに、`judo-roundrobin.muso-lab.dev` についての権限エラーや、既存の DNS レコードとの衝突が出る）は、次のとおりにする。Worker 本体のアップロードが済んでいても、ドメインが付かないので外からは届かない
      1. 既存の DNS レコードとの衝突なら、ダッシュボードの `muso-lab.dev` → DNS → Records で `judo-roundrobin` の A・AAAA・CNAME レコードを消す
-     2. Workers & Pages → `judo-roundrobin` → Settings → Domains & Routes → Add → Custom domain で `judo-roundrobin.muso-lab.dev` を手で付ける
+     2. Workers & Pages → `judo` → Settings → Domains & Routes → Add → Custom domain で `judo-roundrobin.muso-lab.dev` を手で付ける
      3. Deployments（または Builds）で失敗したビルドを Retry する。wrangler は、同じ Worker に付いている custom domain をそのまま使う
      4. Retry でも権限エラーが出るなら、ビルドログに出ている権限を、Workers Builds の API トークン（Settings → Build → API token）に足すか、その権限を持つ自分のトークンに切り替えてから Retry する
    - フィードバックを1件送って、Slack に届くことと D1 に入ることを確かめる（下の「フィードバックの見方」）
-   - ログに IP アドレスや User-Agent が残っていないことを確かめる。`wrangler.toml` で invocation log（リクエストのヘッダや `cf` の情報を含む）を `[observability.logs] invocation_logs = false` で止め、traces も無効、URL のクエリ文字列は `redact_query_string = true` で消している。Worker が自分で出すログはステータス・フィードバックの ID・パスだけ。ダッシュボードの Workers & Pages → `judo-roundrobin` → Observability（Logs / Events）で、送信した時刻の記録を開き、`cf-connecting-ip`、`user-agent`、`x-real-ip` などのヘッダや IP アドレスが出ていないこと、出ているのが `console.error` の行だけであることを見る
+   - ログに IP アドレスや User-Agent が残っていないことを確かめる。`wrangler.toml` で invocation log（リクエストのヘッダや `cf` の情報を含む）を `[observability.logs] invocation_logs = false` で止め、traces も無効、URL のクエリ文字列は `redact_query_string = true` で消している。Worker が自分で出すログはステータス・フィードバックの ID・パスだけ。ダッシュボードの Workers & Pages → `judo` → Observability（Logs / Events）で、送信した時刻の記録を開き、`cf-connecting-ip`、`user-agent`、`x-real-ip` などのヘッダや IP アドレスが出ていないこと、出ているのが `console.error` の行だけであることを見る
    - `npx wrangler tail` はその場でヘッダを流すが、保存はされない。ゾーンのセキュリティイベントや Analytics など、Worker の外で Cloudflare が持つ記録は対象外
 
 ### マイグレーション

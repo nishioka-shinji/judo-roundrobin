@@ -15,7 +15,7 @@
 
 以下は Terraform の管理対象に**含めない**。
 
-- **Workers script 本体（`judo-roundrobin`）**: Cloudflare の Git 連携（Workers Builds）が `main` への push のたびにデプロイする。Terraform が同じリソースを管理すると、デプロイ時の差分と apply 時の差分が競合する。
+- **Workers script 本体（`judo`）**: Cloudflare の Git 連携（Workers Builds）が `main` への push のたびにデプロイする。Terraform が同じリソースを管理すると、デプロイ時の差分と apply 時の差分が競合する。
 - **Workers Builds の接続**（GitHub リポジトリ、production branch、ビルド設定、ビルド用 API トークン）: ダッシュボードで設定する。手順はリポジトリ直下の `AGENTS.md`「初回のセットアップ」。
 - **Workers custom domain `judo-roundrobin.muso-lab.dev`** と、それに伴って作られる DNS レコード・証明書: `wrangler.toml` の `routes`（`custom_domain = true`）で wrangler がデプロイ時に作る。
 - **Worker の secret**（`TURNSTILE_SECRET_KEY`、`SLACK_BOT_TOKEN`）: 初回だけ `npm run secret:turnstile` / `npm run secret:slack` で手動で入れる。Slack の Bot トークンは Terraform に渡さない。

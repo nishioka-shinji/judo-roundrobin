@@ -154,7 +154,7 @@ Workers Builds の設定:
 
 5. Workers Builds をつなぐ（ダッシュボード）
 
-   1. Workers & Pages → `judo-score` → Settings → Build → Git repository の Connect を押し、GitHub を選ぶ。初めてなら Cloudflare の GitHub App をこのリポジトリに入れる
+   1. Workers & Pages → `judo-score` → Settings → Build → Git repository の Connect を押し、GitHub を選ぶ。初めてなら Cloudflare の GitHub App をこのリポジトリに入れる。GitHub の Settings → Applications →「Cloudflare Workers and Pages」→ Configure の Repository access に `judo-roundrobin` が入っていることを確かめる。入っていないと、ダッシュボードでつないだように見えても `main` への push が Cloudflare に届かず、マージしてもビルドが走らない
    2. リポジトリを選び、上の「Workers Builds の設定」の表どおりに Build command・Deploy command・Root directory・API token を入れる。Worker 名は `wrangler.toml` の `name`（`judo-score`）と同じであること
    3. Branch control で Production branch を `main` にし、Enable Preview Builds を外す
    4. Build variables and secrets に `NODE_VERSION` を入れる（値は `mise.toml` の `node`）

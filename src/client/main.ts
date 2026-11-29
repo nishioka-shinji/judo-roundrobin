@@ -25,6 +25,7 @@ import {
   normalizePlayerName,
   pairKey,
   playedCount,
+  progressLabel,
   playerName,
   popPrevious,
   pushHistory,
@@ -34,7 +35,7 @@ import {
   totalBouts,
 } from "./domain";
 import { type LoadResult, STORAGE_KEY, mergeStates, parseState, serializeState } from "./storage";
-import { FEEDBACK_BODY_MAX, FEEDBACK_SCREENS, type FeedbackError, type FeedbackScreen, validateFeedback } from "../shared/feedback";
+import { FEEDBACK_BODY_MAX, FEEDBACK_SCREEN_LABELS, FEEDBACK_SCREENS, type FeedbackError, type FeedbackScreen, validateFeedback } from "../shared/feedback";
 import { TURNSTILE_ACTION } from "../shared/turnstile";
 
 const SITE_KEY = __TURNSTILE_SITE_KEY__;
@@ -176,11 +177,11 @@ const vTop = (): string => {
     ? S.matches
         .map(
           (m) =>
-            `<li class="mrow"><a href="#match-${esc(m.id)}" class="grow"><span class="t">${esc(m.name || defaultMatchName(now))}</span><span class="m">${esc(m.date)} ・ ${m.names.length}人 ・ ${playedCount(m)}/${total(m)}試合済</span></a><button type="button" class="btn sm dl" data-act="delmatch" data-id="${esc(m.id)}" aria-label="${esc(m.name)} を削除">削除</button></li>`,
+            `<li class="mrow"><a href="#match-${esc(m.id)}" class="grow"><span class="t">${esc(m.name || defaultMatchName(now))}</span><span class="m">${esc(m.date)} ・ ${m.names.length}人 ・ ${progressLabel(m)}</span></a><button type="button" class="btn sm dl" data-act="delmatch" data-id="${esc(m.id)}" aria-label="${esc(m.name)} を削除">削除</button></li>`,
         )
         .join("")
     : `<li class="empty">まだ試合がありません。</li>`;
-  return `<h1>柔道 総当たり戦</h1><p class="lead mb8">人数を選んで試合を作り、総当たり表に勝敗を記入します。</p>
+  return `<h1>個人総当たり戦</h1><p class="lead mb8">人数を選んで試合を作り、総当たり表に勝敗を記入します。</p>
 <p class="note warn mx-top">${LOCAL_NOTE}</p>
 <div class="panel"><div class="create">
 <div><label>人数</label><div class="nums" role="group" aria-label="人数">${nums}</div></div>
@@ -214,7 +215,7 @@ const cellLabel = (m: Match, r: number, c: number, no: number | undefined): stri
 
 const vMatch = (id: string): string => {
   const m = S.matches.find((x) => x.id === id);
-  if (!m) return `<h1>試合が見つかりません</h1><p><a href="#top" class="link">TOPへ戻る</a></p>`;
+  if (!m) return `<h1>試合が見つかりません</h1><p><a href="#top" class="link">個人総当たり戦へ戻る</a></p>`;
   const now = new Date();
   const st = stats(m);
   const od = boutOrder(m.names.length);
@@ -238,13 +239,11 @@ const vMatch = (id: string): string => {
     .join("");
   const action =
     played < total(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入れて、準備ができたら押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
-      : `<p class="note mt14 done">全試合の入力が終わりました。</p><button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>${
-          `<button type="button" class="btn ghost sm mt8" data-act="start">入力画面を開いて見直す</button>`
-        }`;
-  return `<p class="back"><a href="#top" class="link">← TOP</a></p>
+      ? `${played ? "" : `<p class="note mt14">選手名を入力し、準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
+      : `<p class="note mt14 done">全試合の入力が終わりました。</p><button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
+  return `<p class="back"><a href="#top" class="link">← 個人総当たり戦</a></p>
   <h1 class="m0"><input type="text" class="title" id="tname" value="${esc(m.name)}" placeholder="${esc(defaultMatchName(now))}" aria-label="試合名（押して編集）" maxlength="${MATCH_NAME_MAX}"></h1>
-  <div class="row"><span class="sub">${esc(m.date)} ・ ${m.names.length}人 ・ ${played}/${total(m)}試合済</span></div>
+  <div class="row"><span class="sub">${esc(m.date)} ・ ${m.names.length}人 ・ ${progressLabel(m)}</span></div>
   <p class="note warn mt6">${LOCAL_NOTE}</p>
   ${action}
   <div class="scroll"><table class="rr"><thead><tr><th class="tl">選手名（押して編集）</th>${head}<th>勝</th><th>負</th><th>分</th><th>順位</th></tr></thead><tbody>${body}</tbody></table></div>
@@ -262,12 +261,12 @@ const vBroken = (): string => `<h1>保存データを読み込めませんでし
 const vFeedback = (): string =>
   ui.sent
     ? `<h1>送信しました</h1><p class="lead">フィードバックありがとうございます。いただいた内容は今後の改善に使います。</p>
-  <div class="row mt20"><a class="btn" href="#top">TOPへ戻る</a><button type="button" class="btn ghost" data-act="fbagain">もう一件送る</button></div>`
-    : `<p class="back"><a href="#top" class="link">← TOP</a></p><h1>フィードバック</h1>
+  <div class="row mt20"><a class="btn" href="#top">個人総当たり戦へ戻る</a><button type="button" class="btn ghost" data-act="fbagain">もう一件送る</button></div>`
+    : `<p class="back"><a href="#top" class="link">← 個人総当たり戦</a></p><h1>フィードバック</h1>
   <p class="lead">「こんな機能があると便利」「ここが使いやすかった」など、気軽に送ってください。</p>
   <form id="fbform" class="panel" novalidate>
   <label id="fbkindl">どの画面について？</label><div class="nums mb16" role="radiogroup" aria-labelledby="fbkindl">${FEEDBACK_SCREENS.map(
-    (k) => `<button type="button" data-kind="${esc(k)}" role="radio" aria-checked="${ui.fb.kind === k}" class="wide${ui.fb.kind === k ? " on" : ""}">${esc(k)}</button>`,
+    (k) => `<button type="button" data-kind="${esc(k)}" role="radio" aria-checked="${ui.fb.kind === k}" class="wide${ui.fb.kind === k ? " on" : ""}">${esc(FEEDBACK_SCREEN_LABELS[k])}</button>`,
   ).join("")}</div>
   <label for="fbbody">内容 <span class="tred">必須</span></label>
   <textarea id="fbbody" class="fbt" rows="6" maxlength="${FEEDBACK_BODY_MAX}">${esc(ui.fb.body)}</textarea>
@@ -379,18 +378,23 @@ const showDone = (m: Match): void => {
   openBout = { id: m.id, done: true };
   $("ptext").textContent = "全試合の入力が終わりました";
   const pb = $("pbody");
-  pb.innerHTML = `<p class="sub">順位は総当たり表で確認できます。</p>${
+  pb.innerHTML = `<p class="sub">順位は総当たり表で確認できます。</p><button type="button" class="btn block go" data-copy="1">結果をコピー</button><div class="mb8"><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p></div>${
     H(m).length ? `<button type="button" class="btn ghost sm block mb8" data-back="1">← 前の試合に戻る</button>` : ""
   }`;
   pb.onclick = (ev) => {
-    const q = (ev.target as HTMLElement).closest("[data-back]");
+    const t = ev.target as HTMLElement;
+    if (t.closest("[data-copy]")) {
+      void copyText(resultText(m)).then((ok) => toast(ok ? "コピーしました。LINE などに貼り付けて共有してください" : "コピーできませんでした"));
+      return;
+    }
+    const q = t.closest("[data-back]");
     if (!q) return;
     const pv = H(m).pop();
     touch(m.id);
     if (pv) runBout(m, pv);
   };
   pmodal.classList.add("on");
-  $("pno").focus();
+  pb.querySelector<HTMLElement>("[data-copy]")?.focus();
 };
 
 const WIN_BUTTONS: [WinKind, string][] = [
@@ -411,6 +415,8 @@ const runBout = (m: Match, no: number, editArg?: boolean): void => {
   const k = pairKey(i, j);
   const v = m.res[k] ?? "";
   const edit = editArg ?? !!v;
+  const moved = !!openBout && "no" in openBout && openBout.id === m.id && openBout.no !== no;
+  const toTop = moved || !pmodal.classList.contains("on") || !openBout || !("no" in openBout);
   openBout = { id: m.id, no, edit };
   const sc = m.sc[k] ?? { A: {}, B: {} };
   $("ptext").innerHTML = `第${no}試合 <span class="prog">（全${total(m)}試合・入力済み ${playedCount(m)}）</span>`;
@@ -422,7 +428,7 @@ const runBout = (m: Match, no: number, editArg?: boolean): void => {
   const counters = sides
     .map(
       ([s, p]) =>
-        `<div class="cnts">${POINT_BUTTONS.map(([pk, l]) => {
+        `<div class="cnts s${s}"><p class="who">${esc(playerName(m, p))}</p>${POINT_BUTTONS.map(([pk, l]) => {
           const n = sc[s][pk] ?? 0;
           const cap = POINT_CAP[pk];
           return `<div class="cnt ${pk}"><span class="cl">${l}</span><button type="button" data-c="${s}${pk}-" aria-label="${esc(playerName(m, p))} の${l}を減らす" ${n ? "" : "disabled"}>−</button><span class="cv" aria-live="polite">${n}</span><button type="button" class="p" data-c="${s}${pk}+" aria-label="${esc(playerName(m, p))} の${l}を増やす" ${n >= cap ? "disabled" : ""}>＋</button></div>`;
@@ -432,7 +438,7 @@ const runBout = (m: Match, no: number, editArg?: boolean): void => {
   const winButtons = sides
     .map(
       ([s, p]) =>
-        `<div class="col">${WIN_BUTTONS.map(
+        `<div class="col s${s}"><p class="who">${esc(playerName(m, p))}</p>${WIN_BUTTONS.map(
           ([wk, l]) =>
             `<button type="button" data-w="${s}${wk}" class="${v === s + wk ? "cur" : ""}" aria-label="${esc(playerName(m, p))} の${l}勝ち">${ring(wk)}<span>${l}勝ち</span></button>`,
         ).join("")}</div>`,
@@ -444,7 +450,7 @@ const runBout = (m: Match, no: number, editArg?: boolean): void => {
     last && edit
       ? ""
       : `<button type="button" class="btn block go" data-go="1" ${v ? "" : "disabled"}>${last ? (v ? "入力を終える" : "結果を選んでください") : `次の試合を始める（第${nx}試合）`}</button>`;
-  pb.innerHTML = `<div class="bout"><span class="pn">${esc(playerName(m, i))}</span><span class="vs">対</span><span class="pn">${esc(playerName(m, j))}</span></div>
+  pb.innerHTML = `<div class="bout${moved ? " flash" : ""}"><span class="bno">第${no}試合</span><span class="pn sA">${esc(playerName(m, i))}</span><span class="vs">対</span><span class="pn sB">${esc(playerName(m, j))}</span></div>
   <p class="sh">ポイント</p>
   <div class="side">${counters}</div>
   <p class="sh">結果 <span class="tred">（ポイントから自動では決まりません。審判の判定を選んでください）</span></p>
@@ -491,7 +497,8 @@ const runBout = (m: Match, no: number, editArg?: boolean): void => {
     else showDone(m);
   };
   pmodal.classList.add("on");
-  if (!pb.contains(document.activeElement)) pb.querySelector<HTMLElement>("[data-w]")?.focus();
+  if (!pb.contains(document.activeElement)) pb.querySelector<HTMLElement>("[data-w]")?.focus({ preventScroll: toTop });
+  if (toTop) pmodal.querySelector<HTMLElement>(".box")?.scrollTo({ top: 0 });
 };
 
 const toast = (t: string): void => {
@@ -898,5 +905,7 @@ document.addEventListener("compositionend", () => {
   composing = false;
   if (refreshPending) setTimeout(refreshUi, 0);
 });
+
+for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 
 render();

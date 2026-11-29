@@ -4,6 +4,7 @@ import {
   MAX_HIST,
   adjustPoint,
   popPrevious,
+  progressLabel,
   pushHistory,
   bouts,
   cellMark,
@@ -211,5 +212,17 @@ describe("bout history", () => {
     expect(h).toEqual([1]);
     expect(popPrevious([1, 2], 3)).toBe(2);
     expect(popPrevious([], 1)).toBeUndefined();
+  });
+});
+
+describe("progressLabel", () => {
+  it("shows the count until every bout is played, then 全試合終了", () => {
+    const m = createMatch({ id: "x", n: 3, name: "", now: new Date("2026-11-29T00:00:00Z") });
+    expect(progressLabel(m)).toBe("0/3試合済");
+    m.res["0-1"] = "Ao";
+    expect(progressLabel(m)).toBe("1/3試合済");
+    m.res["0-2"] = "Bw";
+    m.res["1-2"] = "x";
+    expect(progressLabel(m)).toBe("全試合終了");
   });
 });

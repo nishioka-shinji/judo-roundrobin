@@ -7,5 +7,6 @@ export interface AppEnv {
   TURNSTILE_SKIP_ACTION_CHECK?: string;
   DISABLE_COUNTRY_CHECK?: string;
   TURNSTILE_SECRET_KEY?: string;
-  SLACK_WEBHOOK_URL?: string;
+  SLACK_BOT_TOKEN?: string;
+  SLACK_CHANNEL_ID?: string;
 }

@@ -1,11 +1,12 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker/index";
 import { TURNSTILE_ACTION } from "../src/shared/turnstile";
+import { SLACK_POST_MESSAGE_URL } from "../src/worker/slack";
 import { SITEVERIFY_URL } from "../src/worker/turnstile";
 
 const PROD_URL = "https://judo-roundrobin.muso-lab.dev/api/feedback";
-const SLACK_URL = "https://hooks.slack.com/services/T000/B000/XXXX";
+const SLACK = { SLACK_BOT_TOKEN: "xoxb-test-ok", SLACK_CHANNEL_ID: "C0TEST" };
 
 let seq = 0;
 const nextIp = (): string => `198.51.100.${++seq}`;
@@ -42,14 +43,21 @@ async function call(request: Request, overrides: Partial<Cloudflare.Env> = {}): 
   return res;
 }
 
-let slackBodies: string[] = [];
+interface SlackCall {
+  headers: Headers;
+  body: string;
+}
+
+let slackCalls: SlackCall[] = [];
+let warnings: MockInstance<typeof console.warn>;
 let siteverifyCalls = 0;
 let slackGate: Promise<void> | null = null;
 
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM feedback").run();
   slackGate = null;
-  slackBodies = [];
+  slackCalls = [];
+  warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
   siteverifyCalls = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -64,12 +72,16 @@ beforeEach(async () => {
       if (secretOk && token === "action-other") return Response.json({ success: true, hostname: "example.com", action: "contact" });
       return Response.json({ success: false, "error-codes": ["invalid-input-response"] });
     }
-    if (url === SLACK_URL) {
-      slackBodies.push(String(init?.body));
+    if (url === SLACK_POST_MESSAGE_URL) {
+      const headers = new Headers(init?.headers);
+      slackCalls.push({ headers, body: String(init?.body) });
       if (slackGate) await slackGate;
-      return new Response("ok");
+      const auth = headers.get("Authorization");
+      if (auth === "Bearer xoxb-test-down") throw new Error("network down");
+      if (auth === "Bearer xoxb-test-500") return new Response("error", { status: 500 });
+      if (auth === "Bearer xoxb-test-ok") return Response.json({ ok: true, channel: "C0TEST", ts: "1.2" });
+      return Response.json({ ok: false, error: "invalid_auth" });
     }
-    if (url === "https://hooks.slack.com/services/T000/B000/DOWN") throw new Error("network down");
     throw new Error(`unexpected fetch ${url}`);
   });
 });
@@ -106,15 +118,21 @@ describe("POST /api/feedback", () => {
     expect((await rows())[0]).toMatchObject({ screen: "" });
   });
 
-  it("notifies Slack with escaped text after saving", async () => {
-    const res = await call(makeRequest({ body: { screen: "その他", body: "<!channel> <https://x.example|x> & 終わり", turnstileToken: "pass" } }), {
-      SLACK_WEBHOOK_URL: SLACK_URL,
-    });
+  it("posts the feedback to chat.postMessage with the bot token after saving", async () => {
+    const body = "<!channel> <https://x.example|x> & 終わり";
+    const res = await call(makeRequest({ body: { screen: "その他", body, turnstileToken: "pass" } }), SLACK);
     expect(res.status).toBe(201);
-    expect(slackBodies).toHaveLength(1);
-    const raw = slackBodies[0]!;
+    expect(await rows()).toHaveLength(1);
+    expect(slackCalls).toHaveLength(1);
+    const { headers, body: raw } = slackCalls[0]!;
+    expect(headers.get("Authorization")).toBe("Bearer xoxb-test-ok");
+    expect(headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    const payload = JSON.parse(raw) as { channel: string; text: string; unfurl_links: boolean; unfurl_media: boolean };
+    expect(payload).toMatchObject({ channel: "C0TEST", unfurl_links: false, unfurl_media: false });
+    expect(payload.text).not.toContain("終わり");
     expect(raw).toContain("&lt;!channel&gt; &lt;https://x.example|x&gt; &amp; 終わり");
     expect(raw).not.toContain("<!channel>");
+    expect(warnings).not.toHaveBeenCalled();
   });
 
   it("responds before the Slack notification finishes", async () => {
@@ -123,25 +141,44 @@ describe("POST /api/feedback", () => {
       release = r;
     });
     const ctx = createExecutionContext();
-    const res = await worker.fetch(makeRequest() as Request<unknown, IncomingRequestCfProperties>, { ...env, FEEDBACK_GLOBAL_LIMITER: allowAll, SLACK_WEBHOOK_URL: SLACK_URL }, ctx);
+    const res = await worker.fetch(makeRequest() as Request<unknown, IncomingRequestCfProperties>, { ...env, FEEDBACK_GLOBAL_LIMITER: allowAll, ...SLACK }, ctx);
     expect(res.status).toBe(201);
-    expect(slackBodies).toHaveLength(1);
+    expect(slackCalls).toHaveLength(1);
     release();
     await waitOnExecutionContext(ctx);
   });
 
-  it("saves without notifying when the Slack secret is not set", async () => {
-    const res = await call(makeRequest(), { SLACK_WEBHOOK_URL: undefined });
+  it.each([
+    ["the bot token is not set", { SLACK_BOT_TOKEN: undefined, SLACK_CHANNEL_ID: "C0TEST" }, "missing_token"],
+    ["the channel is empty", { SLACK_BOT_TOKEN: "xoxb-test-ok", SLACK_CHANNEL_ID: "" }, "missing_channel"],
+    ["neither is set", { SLACK_BOT_TOKEN: undefined, SLACK_CHANNEL_ID: undefined }, "missing_token_and_channel"],
+  ] as [string, Partial<Cloudflare.Env>, string][])("saves without notifying and warns when %s", async (_, overrides, reason) => {
+    const res = await call(makeRequest(), overrides);
     expect(res.status).toBe(201);
-    expect(slackBodies).toHaveLength(0);
-    expect(await rows()).toHaveLength(1);
+    expect(slackCalls).toHaveLength(0);
+    const [row] = await rows();
+    expect(row).toBeDefined();
+    expect(warnings).toHaveBeenCalledTimes(1);
+    expect(warnings.mock.calls[0]).toEqual(["slack notification skipped", { reason, id: (row as { id: string }).id }]);
+    expect(JSON.stringify(warnings.mock.calls)).not.toContain("xoxb-");
   });
 
-  it("still succeeds when the Slack notification fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await call(makeRequest(), { SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/T000/B000/DOWN" });
+  it.each([
+    ["Slack answers ok: false", "xoxb-test-bad", "invalid_auth"],
+    ["Slack answers HTTP 500", "xoxb-test-500", "http_500"],
+    ["the network fails", "xoxb-test-down", "network_error"],
+  ])("still succeeds and logs only the error code when %s", async (_, token, code) => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const body = "ログに出してはいけない本文";
+    const res = await call(makeRequest({ body: { screen: "", body, turnstileToken: "pass" } }), { SLACK_BOT_TOKEN: token, SLACK_CHANNEL_ID: "C0TEST" });
     expect(res.status).toBe(201);
     expect(await rows()).toHaveLength(1);
+    expect(slackCalls).toHaveLength(1);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(errors.mock.calls[0]![1]).toMatchObject({ error: code });
+    const logged = JSON.stringify(errors.mock.calls);
+    expect(logged).not.toContain(token);
+    expect(logged).not.toContain(body);
   });
 
   it.each([

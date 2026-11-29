@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { validateFeedback } from "../src/shared/feedback";
 import { expandIPv6, rateLimitKey } from "../src/worker/ip";
-import { SLACK_BODY_CHUNK, buildSlackPayload, escapeSlackText, notifySlack, splitEscapedBody } from "../src/worker/slack";
+import { SLACK_BODY_CHUNK, SLACK_POST_MESSAGE_URL, buildSlackPayload, escapeSlackText, notifySlack, splitEscapedBody } from "../src/worker/slack";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -92,7 +92,7 @@ describe("slack notification", () => {
 
   it("escapes &, < and > so mentions and links are not parsed", () => {
     expect(escapeSlackText("a & <b> &amp;")).toBe("a &amp; &lt;b&gt; &amp;amp;");
-    const payload = buildSlackPayload(record);
+    const payload = buildSlackPayload(record, "C1");
     const texts = bodyTexts(payload);
     expect(texts).toEqual(["```\n&lt;!channel&gt; &amp; &lt;https://evil.example|click&gt; &lt;@U123&gt; &lt;!here&gt;\n```"]);
     expect(JSON.stringify(payload.blocks)).not.toContain("<!channel>");
@@ -100,7 +100,7 @@ describe("slack notification", () => {
   });
 
   it("separates system fields from the user body and disables link parsing", () => {
-    const payload = buildSlackPayload({ ...record, body: "画面: TOP画面\nID: fake\nhttps://evil.example *bold* _it_" });
+    const payload = buildSlackPayload({ ...record, body: "画面: TOP画面\nID: fake\nhttps://evil.example *bold* _it_" }, "C1");
     expect(payload.text).toBe("柔道 総当たり戦: フィードバックが届きました");
     expect(payload.text).not.toContain("evil");
     const fields = payload.blocks.find((b) => b.type === "section" && "fields" in b) as { fields: { type: string; text: string }[] };
@@ -113,7 +113,7 @@ describe("slack notification", () => {
   });
 
   it("keeps backticks from closing the code block", () => {
-    const [text] = bodyTexts(buildSlackPayload({ ...record, body: "a ```\n<!channel>\n``` b" }));
+    const [text] = bodyTexts(buildSlackPayload({ ...record, body: "a ```\n<!channel>\n``` b" }, "C1"));
     expect(text!.slice(3, -3)).not.toContain("`");
     expect(text).toContain("&lt;!channel&gt;");
   });
@@ -123,21 +123,52 @@ describe("slack notification", () => {
     expect(chunks.join("")).toBe("&amp;".repeat(2000));
     expect(chunks.every((c) => c.length <= SLACK_BODY_CHUNK)).toBe(true);
     expect(chunks.every((c) => !/&(?!amp;)/.test(c))).toBe(true);
-    expect(bodyTexts(buildSlackPayload({ ...record, body: "&".repeat(2000) }))).toHaveLength(chunks.length);
+    expect(bodyTexts(buildSlackPayload({ ...record, body: "&".repeat(2000) }, "C1"))).toHaveLength(chunks.length);
   });
 
-  it("skips sending when the webhook secret is not set", async () => {
+  it("skips sending when the bot token or the channel is missing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const spy = vi.spyOn(globalThis, "fetch");
-    expect(await notifySlack(undefined, record)).toBe("skipped");
-    expect(await notifySlack("", record)).toBe("skipped");
+    expect(await notifySlack({ token: undefined, channel: "C1" }, record)).toBe("skipped");
+    expect(await notifySlack({ token: "", channel: "C1" }, record)).toBe("skipped");
+    expect(await notifySlack({ token: "xoxb-1", channel: "" }, record)).toBe("skipped");
+    expect(await notifySlack({ token: "xoxb-1", channel: undefined }, record)).toBe("skipped");
+    expect(await notifySlack({ token: undefined, channel: undefined }, record)).toBe("skipped");
     expect(spy).not.toHaveBeenCalled();
+    expect(warn.mock.calls.map((c) => (c[1] as { reason: string }).reason)).toEqual([
+      "missing_token",
+      "missing_token",
+      "missing_channel",
+      "missing_channel",
+      "missing_token_and_channel",
+    ]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("xoxb-1");
+  });
+
+  it("sends to chat.postMessage and treats ok: false as a failure", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = { token: "xoxb-1", channel: "C1" };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ ok: true }));
+    expect(await notifySlack(target, record)).toBe("sent");
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe(SLACK_POST_MESSAGE_URL);
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toMatchObject({ channel: "C1" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ ok: false, error: "not_in_channel" }));
+    expect(await notifySlack(target, record)).toBe("failed");
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ ok: false, error: "xoxb-1 <secret>" }));
+    expect(await notifySlack(target, record)).toBe("failed");
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("not json"));
+    expect(await notifySlack(target, record)).toBe("failed");
+    expect(errors.mock.calls.map((c) => (c[1] as { error: string }).error)).toEqual(["not_in_channel", "unknown_error", "invalid_response"]);
   });
 
   it("reports failure without throwing", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = { token: "xoxb-1", channel: "C1" };
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("down"));
-    expect(await notifySlack("https://hooks.slack.com/services/T/B/X", record)).toBe("failed");
+    expect(await notifySlack(target, record)).toBe("failed");
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("no", { status: 500 }));
-    expect(await notifySlack("https://hooks.slack.com/services/T/B/X", record)).toBe("failed");
+    expect(await notifySlack(target, record)).toBe("failed");
   });
 });

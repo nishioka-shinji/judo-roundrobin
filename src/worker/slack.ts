@@ -13,6 +13,7 @@ type SlackBlock =
   | { type: "section"; text: { type: "mrkdwn"; text: string; verbatim: true } };
 
 export interface SlackPayload {
+  channel: string;
   text: string;
   blocks: SlackBlock[];
   unfurl_links: false;
@@ -48,12 +49,13 @@ export function splitEscapedBody(body: string, limit = SLACK_BODY_CHUNK): string
   return chunks;
 }
 
-export function buildSlackPayload(fb: FeedbackRecord): SlackPayload {
+export function buildSlackPayload(fb: FeedbackRecord, channel: string): SlackPayload {
   const bodyBlocks: SlackBlock[] = splitEscapedBody(fb.body).map((chunk) => ({
     type: "section",
     text: { type: "mrkdwn", text: "```\n" + chunk + "\n```", verbatim: true },
   }));
   return {
+    channel,
     text: TITLE,
     blocks: [
       { type: "header", text: plain(TITLE) },
@@ -69,24 +71,52 @@ export function buildSlackPayload(fb: FeedbackRecord): SlackPayload {
   };
 }
 
+export const SLACK_POST_MESSAGE_URL = "https://slack.com/api/chat.postMessage";
+
 export type NotifyResult = "skipped" | "sent" | "failed";
 
-export async function notifySlack(webhookUrl: string | undefined, fb: FeedbackRecord): Promise<NotifyResult> {
-  if (!webhookUrl) return "skipped";
+export interface SlackTarget {
+  token: string | undefined;
+  channel: string | undefined;
+}
+
+const errorCode = (value: unknown): string => (typeof value === "string" && /^[a-z0-9_]{1,64}$/.test(value) ? value : "unknown_error");
+
+async function postMessage(token: string, payload: SlackPayload): Promise<string | null> {
+  let res: Response;
   try {
-    const res = await fetch(webhookUrl, {
+    res = await fetch(SLACK_POST_MESSAGE_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildSlackPayload(fb)),
+      headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10000),
     });
-    if (!res.ok) {
-      console.error("slack notification failed", { status: res.status, id: fb.id });
-      return "failed";
-    }
-    return "sent";
   } catch {
-    console.error("slack notification failed", { id: fb.id });
+    return "network_error";
+  }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    return `http_${res.status}`;
+  }
+  let data: { ok?: unknown; error?: unknown };
+  try {
+    data = await res.json();
+  } catch {
+    return "invalid_response";
+  }
+  return data.ok === true ? null : errorCode(data.error);
+}
+
+export async function notifySlack(target: SlackTarget, fb: FeedbackRecord): Promise<NotifyResult> {
+  if (!target.token || !target.channel) {
+    const reason = !target.token && !target.channel ? "missing_token_and_channel" : !target.token ? "missing_token" : "missing_channel";
+    console.warn("slack notification skipped", { reason, id: fb.id });
+    return "skipped";
+  }
+  const error = await postMessage(target.token, buildSlackPayload(fb, target.channel));
+  if (error) {
+    console.error("slack notification failed", { error, id: fb.id });
     return "failed";
   }
+  return "sent";
 }

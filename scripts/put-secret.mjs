@@ -11,8 +11,8 @@ const SPECS = {
     source: "terraform",
   },
   slack: {
-    name: "SLACK_WEBHOOK_URL",
-    pattern: /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_/-]+$/,
+    name: "SLACK_BOT_TOKEN",
+    pattern: /^xoxb-[A-Za-z0-9-]{10,}$/,
     source: "input",
   },
 };

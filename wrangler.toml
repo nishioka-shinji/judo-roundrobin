@@ -35,6 +35,7 @@ simple = { limit = 30, period = 60 }
 TURNSTILE_SITE_KEY = "0x4AAAAAAGYGgqZoW3b2Rik-"
 TURNSTILE_EXPECTED_HOSTNAME = "judo-roundrobin.muso-lab.dev"
 DISABLE_COUNTRY_CHECK = "false"
+SLACK_CHANNEL_ID = ""
 
 [observability]
 enabled = true

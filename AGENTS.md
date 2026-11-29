@@ -60,12 +60,13 @@ Workers Builds の設定:
 - `wrangler deploy` は先に `wrangler.toml` の `[build]`（`node scripts/build.mjs --production`）を実行する。トップレベル（本番）の設定でビルドするときは、次のどれかに当たるとビルドが失敗し、デプロイしない。値が入るまで、壊れた本番が出ることはない。`npm run dev`（`CLOUDFLARE_ENV=dev`）も同じ `[build]` を通るが、dev の設定では確かめない
   - `TURNSTILE_SITE_KEY` が空か、Turnstile のテスト用キー
   - D1 バインディング `DB` の `database_id` が空
+  - `SLACK_CHANNEL_ID` が空でなく、チャンネル ID の形（`C` か `G` で始まる英大文字と数字）でない。チャンネル名やユーザー ID（`U…`）を入れると、通知が届かないか、そのユーザーとの DM に本文が届くため
   - `DISABLE_COUNTRY_CHECK = "true"`、`TURNSTILE_SKIP_ACTION_CHECK` がある
   - Node.js の版が `mise.toml` と違う（`NODE_VERSION` の設定漏れ）
 - `preview_urls = false`、`workers_dev = false` のまま。PR ごとの Preview は作らない
 - D1 のマイグレーションはデプロイコマンドに含めず、`main` にマージ済みの SQL を手で当てる（下の「マイグレーション」）。理由: Workers Builds の既定の API トークンには D1 の権限がなく、含めるには D1 を編集できるトークンを別に作って渡すことになる。マイグレーションは取り消せない変更なので、マージのたびに自動で当てるより、人が中身を見て当てるほうがよい。今のマイグレーションは1本だけで、頻度も低い
 
-公開してよい値（Turnstile の site key、D1 の `database_id`）は `wrangler.toml` に書いてコミットする。site key は HTML に埋め込まれて誰でも見られる値で、`database_id` は API トークンがなければ使えない。秘密の値（Turnstile の secret、Slack の Webhook URL）は Worker の secret に置き、リポジトリにもビルド変数にも置かない。secret はデプロイしても消えない。
+公開してよい値（Turnstile の site key、D1 の `database_id`）は `wrangler.toml` に書いてコミットする。site key は HTML に埋め込まれて誰でも見られる値で、`database_id` は API トークンがなければ使えない。Slack の通知先チャンネル ID（`[vars] SLACK_CHANNEL_ID`）も公開してよい値として `wrangler.toml` に書く。秘密の値（Turnstile の secret、Slack の Bot トークン）は Worker の secret に置き、リポジトリにもビルド変数にも置かない。secret はデプロイしても消えない。
 
 コマンドはすべてリポジトリのルートで打つ（`cd` しない）。`CLOUDFLARE_ENV` は設定しない（設定すると dev 環境を操作する）。
 
@@ -87,12 +88,38 @@ Workers Builds の設定:
 
 2. 値を `wrangler.toml` に入れて PR を作る（まだマージしない）
 
+   先に Slack App を作り、通知先のチャンネル ID を調べる。通知は Slack App の Bot が `chat.postMessage` で送る。App は次の manifest で作る（api.slack.com/apps → Create New App → From a manifest → 通知先のワークスペースを選び、YAML を貼る）。
+
+   ```yaml
+   display_information:
+     name: 柔道 総当たり戦 フィードバック
+   features:
+     bot_user:
+       display_name: judo-roundrobin
+       always_online: false
+   oauth_config:
+     scopes:
+       bot:
+         - chat:write
+   settings:
+     org_deploy_enabled: false
+     socket_mode_enabled: false
+     token_rotation_enabled: false
+   ```
+
+   1. Bot Token Scopes が `chat:write` だけであることを OAuth & Permissions で確かめる。ほかの scope は足さない。トークンの期限切れで通知が止まらないよう、Token Rotation は無効のままにする
+   2. Install App → Install to Workspace でワークスペースに入れる。OAuth & Permissions に出る Bot User OAuth Token（`xoxb-` で始まる）は手順4の `secret:slack` で入れる
+   3. 通知先のチャンネルで `/invite @judo-roundrobin` を打ち、App を招待する。招待していないと Slack が `not_in_channel` を返し、通知は届かない（保存はされる）
+   4. チャンネル名をクリックして開くチャンネル詳細の一番下に出るチャンネル ID（`C` で始まる）を控える
+
+   次の値を調べる。
+
    ```sh
    terraform -chdir=infra/cloudflare output -raw turnstile_feedback_sitekey
    terraform -chdir=infra/cloudflare output -raw d1_feedback_database_id
    ```
 
-   1行目の値をトップレベルの `[vars] TURNSTILE_SITE_KEY` に、2行目の値をトップレベルの `[[d1_databases]]`（`binding = "DB"`）の `database_id` に入れる。`[env.dev]` 側は変えない。入れたら手元で次が通ることを確かめる。
+   1行目の値をトップレベルの `[vars] TURNSTILE_SITE_KEY` に、2行目の値をトップレベルの `[[d1_databases]]`（`binding = "DB"`）の `database_id` に入れる。`[env.dev]` 側は変えない。上で控えたチャンネル ID も、同じ PR でトップレベルの `[vars] SLACK_CHANNEL_ID` に入れる（空のままなら通知を飛ばして保存だけする。`C` か `G` で始まる英大文字と数字でなければ、次の `--production` が止める）。入れたら手元で次が通ることを確かめる。
 
    ```sh
    node scripts/build.mjs --production
@@ -113,13 +140,15 @@ Workers Builds の設定:
 
 4. secret を入れる
 
+   wrangler には `CLOUDFLARE_API_TOKEN`（Workers Scripts の編集権限が要る）を環境変数で渡す。シェルに export せず、コマンドの前に付けてその1回だけ渡す。例: macOS のキーチェーンに項目名 `cloudflare-api-token-muso-lab` で入れているなら次のとおり。
+
    ```sh
-   npm run secret:turnstile
-   pbpaste | npm run secret:slack
+   CLOUDFLARE_API_TOKEN=$(security find-generic-password -s cloudflare-api-token-muso-lab -w) npm run secret:turnstile
+   CLOUDFLARE_API_TOKEN=$(security find-generic-password -s cloudflare-api-token-muso-lab -w) npm run secret:slack
    ```
 
    - `secret:turnstile` は `terraform output -raw turnstile_feedback_secret` の値を読み、空か Turnstile の secret の形（`0x` で始まる）でなければ何も入れずに失敗する。テスト用の secret（`1x…` `2x…`）も弾く
-   - `secret:slack` は Slack の Incoming Webhook の URL を標準入力から受け取る。標準入力が端末なら、打った文字を表示しない入力欄で受け取る。空か `https://hooks.slack.com/services/` で始まらなければ何も入れずに失敗する。未設定のままなら通知を飛ばして保存だけする
+   - `secret:slack` は Bot User OAuth Token を `SLACK_BOT_TOKEN` に入れる。端末で打つと、打った文字を表示しない入力欄で受け取る（`pbpaste | npm run secret:slack` のように標準入力から渡してもよい）。空か `xoxb-` で始まらなければ何も入れずに失敗する。未設定のままなら通知を飛ばして保存だけする
    - どちらも入れたあと `wrangler secret list` に名前が出ることを確かめ、出なければ失敗する。値はコマンドの引数にも画面にも出さない
    - Worker がまだないときは、wrangler が中身のない Worker `judo-roundrobin` を作ってから secret を入れる（ルートは付かない）。次の手順で、この Worker にリポジトリをつなぐ
    - Worker は `TURNSTILE_SECRET_KEY` がないとすべての送信を 403 にし、ログに `TURNSTILE_SECRET_KEY is not configured` を出す
@@ -180,6 +209,11 @@ Workers Builds の設定:
 
 - PR を作ると GitHub Actions の CI が走る。CI が通ればマージでき、マージすると Workers Builds が本番にデプロイする。手で打つコマンドはない
 - secret を変えるときだけ、初回と同じ `npm run secret:turnstile` / `npm run secret:slack` を打つ。すぐに本番に効き、デプロイは要らない
+- Slack の Bot トークンが漏れたとき（`chat:write` だけでも、Bot が入っているチャンネルと App の DM に Bot の名前で投稿できる）は、すぐに入れ替える。Token Rotation は無効なので、入れ替える手段はこれだけ
+  1. api.slack.com/apps → この App → OAuth & Permissions → Revoke All OAuth Tokens で古いトークンを無効にする。そのあと Install App → Reinstall to Workspace で入れ直し、新しい Bot User OAuth Token を得る。入れ直すと Bot はチャンネルから外れることがあるので、通知先のチャンネルにいるかを確かめ、いなければ `/invite @judo-roundrobin` で招待し直す
+  2. 初回の手順4と同じ形で `npm run secret:slack` を打ち、新しいトークンを入れる（その場で本番に効く）
+  3. 古いトークンが無効になったことを確かめる。`read -rs SLACK_TOKEN` で漏れたトークンを読み込み（画面に出ない）、`printf 'Authorization: Bearer %s\n' "$SLACK_TOKEN" | curl -s -H @- https://slack.com/api/auth.test` を打って、`"ok":false` と `"error":"token_revoked"`（または `invalid_auth`）が返ることを見る。ヘッダは標準入力から渡すので、トークンはコマンドの引数に載らない。終わったら `unset SLACK_TOKEN` する
+  4. 本番からフィードバックを1件送り、Slack に届くことを確かめる
 - Workers Builds のビルドが失敗したら、本番は前のデプロイのまま動き続ける。ログはダッシュボードの Deployments（または Builds）で見る
 
 ## フィードバック API
@@ -200,7 +234,8 @@ Workers Builds の設定:
 
 - 全体の上限は Turnstile に通った送信だけを数えるので、Turnstile を解かないリクエストをいくら送っても正規の送信は止まらない。siteverify の呼び出し回数は IP ごとの上限で抑える
 - D1 の `feedback` テーブルは `id`、`created_at`（UTC の ISO 8601）、`screen`、`body` だけを持つ。IP アドレスや User-Agent は保存しない
-- Slack には、システムが付ける項目（画面・日時・ID）を plain_text の欄に、利用者の本文をコードブロック（`verbatim`）に分けて送る。本文の `&` `<` `>` はエスケープし、バッククォートは `ˋ` に置き換えてコードブロックから抜け出せないようにしている。リンク・メンション・書式は効かない
+- Slack には、Slack App の Bot が `https://slack.com/api/chat.postMessage` で `SLACK_CHANNEL_ID` のチャンネルに送る（`Authorization: Bearer <SLACK_BOT_TOKEN>`）。`SLACK_BOT_TOKEN` か `SLACK_CHANNEL_ID` が空なら送らずに保存だけし、設定漏れに気づけるよう `slack notification skipped` と理由（`missing_token`、`missing_channel`、`missing_token_and_channel`）とフィードバックの ID を警告ログに出す（値は出さない）。Slack は HTTP 200 でも `ok: false` を返すことがあるので、`ok` を見て、失敗したらエラーコード（`not_in_channel`、`invalid_auth`、`http_500`、`network_error` など）とフィードバックの ID だけをログに出す。本文やトークンはログに出さない。通知の失敗は利用者への応答に影響しない
+- メッセージは、システムが付ける項目（画面・日時・ID）を plain_text の欄に、利用者の本文をコードブロック（`verbatim`）に分けて送る。本文の `&` `<` `>` はエスケープし、バッククォートは `ˋ` に置き換えてコードブロックから抜け出せないようにしている。リンク・メンション・書式は効かず、`unfurl_links` と `unfurl_media` は `false`
 
 ## 運用の注意
 

@@ -1,6 +1,6 @@
 # infra/cloudflare
 
-「柔道 総当たり戦」アプリ（簡易版）が使う Cloudflare リソースを Terraform で管理する。
+「柔道試合アプリ」（簡易版）が使う Cloudflare リソースを Terraform で管理する。
 
 ## 管理対象
 

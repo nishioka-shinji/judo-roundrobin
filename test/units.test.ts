@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { validateFeedback } from "../src/shared/feedback";
+import { FEEDBACK_SCREENS, FEEDBACK_SCREEN_LABELS, validateFeedback } from "../src/shared/feedback";
 import { expandIPv6, rateLimitKey } from "../src/worker/ip";
 import { SLACK_BODY_CHUNK, SLACK_POST_MESSAGE_URL, buildSlackPayload, escapeSlackText, notifySlack, splitEscapedBody } from "../src/worker/slack";
 
@@ -10,7 +10,24 @@ afterEach(() => {
 const ch = (cp: number): string => String.fromCodePoint(cp);
 
 describe("feedback validation", () => {
-  it("accepts the four screens or empty and trims the body", () => {
+  it("lists the screens in menu order with their display labels", () => {
+    expect(FEEDBACK_SCREENS.map((k) => [k, FEEDBACK_SCREEN_LABELS[k]])).toEqual([
+      ["メニュー画面", "TOP画面"],
+      ["TOP画面", "個人戦の作成画面"],
+      ["試合表画面", "個人戦の総当たり表"],
+      ["試合入力画面", "個人戦の結果の入力画面"],
+      ["団体戦作成画面", "団体戦の作成画面"],
+      ["団体戦試合表画面", "団体戦の試合表"],
+      ["団体戦試合入力画面", "団体戦の結果の入力画面"],
+      ["その他", "その他"],
+    ]);
+  });
+
+  it.each(FEEDBACK_SCREENS)("accepts the screen %s", (screen) => {
+    expect(validateFeedback({ screen, body: "a" })).toEqual({ ok: true, value: { screen, body: "a" } });
+  });
+
+  it("accepts a screen or empty and trims the body", () => {
     expect(validateFeedback({ screen: "試合表画面", body: "  良かった\n次も使います\t!  " })).toEqual({
       ok: true,
       value: { screen: "試合表画面", body: "良かった\n次も使います\t!" },
@@ -27,6 +44,7 @@ describe("feedback validation", () => {
 
   it.each([
     [{ screen: "設定画面", body: "a" }, "screen"],
+    [{ screen: "個人戦の作成画面", body: "a" }, "screen"],
     [{ screen: 1, body: "a" }, "screen"],
     [{ screen: "", body: "   \n " }, "body_empty"],
     [{ screen: "", body: 5 }, "shape"],
@@ -115,9 +133,13 @@ describe("slack notification", () => {
   it("shows the display label for the stored screen value", () => {
     const screenField = (screen: string): string | undefined =>
       (buildSlackPayload({ ...record, screen }, "C1").blocks.find((b) => b.type === "section" && "fields" in b) as { fields: { text: string }[] }).fields[0]?.text;
-    expect(screenField("TOP画面")).toBe("画面: 総当たり作成画面");
-    expect(screenField("試合表画面")).toBe("画面: 総当たり表");
-    expect(screenField("試合入力画面")).toBe("画面: 結果の入力画面");
+    expect(screenField("メニュー画面")).toBe("画面: TOP画面");
+    expect(screenField("TOP画面")).toBe("画面: 個人戦の作成画面");
+    expect(screenField("試合表画面")).toBe("画面: 個人戦の総当たり表");
+    expect(screenField("試合入力画面")).toBe("画面: 個人戦の結果の入力画面");
+    expect(screenField("団体戦作成画面")).toBe("画面: 団体戦の作成画面");
+    expect(screenField("団体戦試合表画面")).toBe("画面: 団体戦の試合表");
+    expect(screenField("団体戦試合入力画面")).toBe("画面: 団体戦の結果の入力画面");
     expect(screenField("")).toBe("画面: （未選択）");
   });
 

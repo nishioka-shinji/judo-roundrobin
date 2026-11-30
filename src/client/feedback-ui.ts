@@ -32,14 +32,11 @@ function timeoutSignal(ms: number): AbortSignal | undefined {
 
 export interface FeedbackOptions {
   app: HTMLElement;
-  home: string;
-  screens?: readonly (typeof FEEDBACK_SCREENS)[number][];
   render(): void;
 }
 
 export function createFeedback(o: FeedbackOptions) {
   const { app } = o;
-  const screens = o.screens ?? FEEDBACK_SCREENS;
   const ui = { fb: { kind: "" as FeedbackScreen, body: "" }, sent: false, sending: false };
   let tsWidget: string | undefined;
   let tsToken = "";
@@ -48,11 +45,11 @@ export function createFeedback(o: FeedbackOptions) {
   const view = (): string =>
     ui.sent
       ? `<h1>送信しました</h1><p class="lead">フィードバックありがとうございます。いただいた内容は今後の改善に使います。</p>
-  <div class="row mt20"><a class="btn" href="#top">${esc(o.home)}へ戻る</a><button type="button" class="btn ghost" data-act="fbagain">もう一件送る</button></div>`
-      : `<p class="back"><a href="#top" class="link">← ${esc(o.home)}</a></p><h1>フィードバック</h1>
+  <div class="row mt20"><a class="btn" href="#top">TOPへ戻る</a><button type="button" class="btn ghost" data-act="fbagain">もう一件送る</button></div>`
+      : `<p class="back"><a href="#top" class="link">← TOPへ戻る</a></p><h1>フィードバック</h1>
   <p class="lead">「こんな機能があると便利」「ここが使いやすかった」など、気軽に送ってください。</p>
   <form id="fbform" class="panel" novalidate>
-  <label id="fbkindl">どの画面について？</label><div class="nums mb16" role="radiogroup" aria-labelledby="fbkindl">${screens
+  <label id="fbkindl">どの画面について？</label><div class="nums mb16" role="radiogroup" aria-labelledby="fbkindl">${FEEDBACK_SCREENS
     .map(
       (k) =>
         `<button type="button" data-kind="${esc(k)}" role="radio" aria-checked="${ui.fb.kind === k}" class="wide${ui.fb.kind === k ? " on" : ""}">${esc(FEEDBACK_SCREEN_LABELS[k])}</button>`,

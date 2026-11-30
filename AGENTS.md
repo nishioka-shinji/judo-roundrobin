@@ -1,17 +1,17 @@
 # AGENTS.md
 
-少年柔道部の部内試合用「柔道 総当たり戦」アプリ（簡易版）。Cloudflare Workers 1つで静的アセットとフィードバック API を配信する。
+少年柔道部の部内試合用「柔道試合アプリ」（個人総当たり戦と団体戦。簡易版）。Cloudflare Workers 1つで静的アセットとフィードバック API を配信する。
 
 ## 構成
 
-- `public/`: 静的アセット（`index.html`、`team.html`、`app.css`、`robots.txt`、`_headers`、`.assetsignore`、`404.html`）。`public/app.js` と `public/team.js` はビルド成果物で git 管理しない。`/team` は Workers Assets の既定の html_handling（`auto-trailing-slash`）で `team.html` を返す（`/team.html` と `/team/` は `/team` へリダイレクト）
-- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ。団体戦と共有する）、`team-domain.ts`（団体戦のポジション・勝ち数・勝敗・代表戦・結果コピー文面・入力値の正規化）と `team-storage.ts`（団体戦のスキーマ検証）は DOM に依存しない。画面は個人総当たり戦が `main.ts`（`/`）、団体戦が `team.ts`（`/team`）。両方が使う DOM まわりは `ui.ts`（記号・トースト・確認ダイアログ・フォーカスの保存と復元）、`persist.ts`（localStorage への保存と別タブの変更の反映）、`bout-input.ts`（結果の入力画面 `#pmodal`）、`feedback-ui.ts`（フィードバックの画面と送信）
+- `public/`: 静的アセット（`index.html`、`league.html`、`team.html`、`app.css`、`robots.txt`、`_headers`、`.assetsignore`、`404.html`）。`public/top.js`、`public/league.js`、`public/team.js` はビルド成果物で git 管理しない。`/` が TOP（`index.html`。個人総当たり戦と団体戦を選ぶメニューとフィードバック）、`/league` が個人総当たり戦、`/team` が団体戦。`/league` と `/team` は Workers Assets の既定の html_handling（`auto-trailing-slash`）で `league.html` と `team.html` を返す（`/league.html` や `/team/` などは拡張子と末尾の `/` を除いた URL へリダイレクト）
+- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ。団体戦と共有する）、`team-domain.ts`（団体戦のポジション・勝ち数・勝敗・代表戦・結果コピー文面・入力値の正規化）と `team-storage.ts`（団体戦のスキーマ検証）は DOM に依存しない。`route.ts`（旧 URL からの移し先）も DOM に依存しない。画面は TOP が `top.ts`（`/`）、個人総当たり戦が `league.ts`（`/league`）、団体戦が `team.ts`（`/team`）。共通の DOM まわりは `ui.ts`（記号・トースト・確認ダイアログ・フォーカスの保存と復元）、`persist.ts`（localStorage への保存と別タブの変更の反映）、`bout-input.ts`（結果の入力画面 `#pmodal`）、`feedback-ui.ts`（フィードバックの画面と送信。TOP だけが使う）
 - `src/shared/`: フロントと Worker の両方で使うもの。`feedback.ts`（フィードバック入力の検証）と `turnstile.ts`（Turnstile の action）
 - `src/worker/`: `POST /api/feedback` だけを持つ Worker。`/api/*` 以外は Worker を通らず静的アセットだけで返る（`run_worker_first = ["/api/*"]`、`not_found_handling = "404-page"`）
 - `migrations/`: D1 マイグレーション（`wrangler d1 migrations`）
 - `infra/cloudflare/`: Terraform（D1 データベースと Turnstile ウィジェット）。管理対象と管理対象外は `infra/cloudflare/README.md`
 - `.github/workflows/ci.yml`: PR と `main` への push で typecheck・test・build と Terraform の fmt・validate を確かめる
-- `scripts/`: `build.mjs`（フロントのビルド。`main.ts` を `public/app.js` に、`team.ts` を `public/team.js` にまとめる。`--production` で本番に必要な値がそろっているかを確かめる）、`put-secret.mjs`（Worker の secret を空や形式違いのまま入れないための設定スクリプト）
+- `scripts/`: `build.mjs`（フロントのビルド。`top.ts` を `public/top.js` に、`league.ts` を `public/league.js` に、`team.ts` を `public/team.js` にまとめる。`--production` で本番に必要な値がそろっているかを確かめる）、`put-secret.mjs`（Worker の secret を空や形式違いのまま入れないための設定スクリプト）
 - `wrangler.toml`: トップレベルが本番、`[env.dev]` がローカル開発・テスト用（Turnstile テストキー、国制限と Turnstile の action 確認の無効化フラグ、本番と別名の D1 `judo-roundrobin-feedback-dev`）
 
 ## 検証コマンド
@@ -30,7 +30,7 @@ terraform -chdir=infra/cloudflare init -backend=false && terraform -chdir=infra/
 ```
 
 - `npm test` は vitest。API のテストは `@cloudflare/vitest-plugin`（旧 `@cloudflare/vitest-pool-workers`）で workerd 上のローカル D1 と Rate Limiting バインディングを使う。`wrangler.toml` の `env.dev` を読む
-- `npm run build` は `public/app.js` を作る。本番の `TURNSTILE_SITE_KEY` が空だと警告を出し、フィードバック送信を無効にしたビルドになる。本番用の確認つきビルド（`--production`）は「デプロイ」の節
+- `npm run build` は `public/top.js`、`public/league.js`、`public/team.js` を作る。本番の `TURNSTILE_SITE_KEY` が空だと警告を出し、フィードバック送信を無効にしたビルドになる。本番用の確認つきビルド（`--production`）は「デプロイ」の節
 - `npm run dev` は `CLOUDFLARE_ENV=dev wrangler dev`。`http://localhost:8787` で起動し、Turnstile は Cloudflare 公式のテスト用キー（どのトークンでも成功）を使う。国制限の無効化フラグは、ホスト名が `localhost` / `127.0.0.1` / `[::1]` のときだけ効く。dev の D1 は本番と別名なので、`--remote` を付けても本番の D1 にはつながらない
 
 ## デプロイ
@@ -227,22 +227,36 @@ Workers Builds の設定:
 | 3 | `CF-Connecting-IP`（IPv6 は /64）ごとに 1分3回を超えた | 429 |
 | 4 | Content-Type が `application/json` 以外、または charset が UTF-8 以外 | 415 |
 | 5 | 本文が 8KB を超える | 413 |
-| 6 | JSON でない、screen が選択肢か空でない、body が前後空白を除いて 1〜2000 文字でない、制御文字（改行・タブ以外）や `\p{Cf}` `\p{Cs}`（単独サロゲート）`\p{Zl}` `\p{Zp}` を含む | 400 |
+| 6 | JSON でない、screen が選択肢（`src/shared/feedback.ts` の `FEEDBACK_SCREENS`）か空でない、body が前後空白を除いて 1〜2000 文字でない、制御文字（改行・タブ以外）や `\p{Cf}` `\p{Cs}`（単独サロゲート）`\p{Zl}` `\p{Zp}` を含む | 400 |
 | 7 | Turnstile の siteverify が失敗、または hostname が `TURNSTILE_EXPECTED_HOSTNAME`、action が `src/shared/turnstile.ts` の `TURNSTILE_ACTION`（`feedback`。フロントも同じ値を使う）と一致しない。dev だけは Turnstile のテストキーが action を返さないので `TURNSTILE_SKIP_ACTION_CHECK = "true"` で action を見ない | 403 `verification_failed` |
 | 8 | 全体で 1分30回を超えた（Turnstile に通ったものだけを数える） | 429 |
 | 9 | D1 に保存し、`ctx.waitUntil` で Slack に通知 | 201 |
 
 - 全体の上限は Turnstile に通った送信だけを数えるので、Turnstile を解かないリクエストをいくら送っても正規の送信は止まらない。siteverify の呼び出し回数は IP ごとの上限で抑える
 - D1 の `feedback` テーブルは `id`、`created_at`（UTC の ISO 8601）、`screen`、`body` だけを持つ。IP アドレスや User-Agent は保存しない
+- `screen` の値と、フォームと Slack に出す表示ラベルは次のとおり（`src/shared/feedback.ts`）。`TOP画面`・`試合表画面`・`試合入力画面`・`その他` は、TOP を新設する前からの D1 のデータとの互換のため値を変えずにラベルだけ変えている。値を足すときは、D1 の `screen` の CHECK 制約に同じ値を足すマイグレーションを先に出す（「マイグレーション」の足す変更）
+
+  | 値 | 表示ラベル |
+  |---|---|
+  | `メニュー画面` | TOP画面 |
+  | `TOP画面` | 個人戦の作成画面 |
+  | `試合表画面` | 個人戦の総当たり表 |
+  | `試合入力画面` | 個人戦の結果の入力画面 |
+  | `団体戦作成画面` | 団体戦の作成画面 |
+  | `団体戦試合表画面` | 団体戦の試合表 |
+  | `団体戦試合入力画面` | 団体戦の結果の入力画面 |
+  | `その他` | その他 |
 - Slack には、Slack App の Bot が `https://slack.com/api/chat.postMessage` で `SLACK_CHANNEL_ID` のチャンネルに送る（`Authorization: Bearer <SLACK_BOT_TOKEN>`）。`SLACK_BOT_TOKEN` か `SLACK_CHANNEL_ID` が空なら送らずに保存だけし、設定漏れに気づけるよう `slack notification skipped` と理由（`missing_token`、`missing_channel`、`missing_token_and_channel`）とフィードバックの ID を警告ログに出す（値は出さない）。Slack は HTTP 200 でも `ok: false` を返すことがあるので、`ok` を見て、失敗したらエラーコード（`not_in_channel`、`invalid_auth`、`http_500`、`network_error` など）とフィードバックの ID だけをログに出す。本文やトークンはログに出さない。通知の失敗は利用者への応答に影響しない
 - メッセージは、システムが付ける項目（画面・日時・ID）を plain_text の欄に、利用者の本文をコードブロック（`verbatim`）に分けて送る。本文の `&` `<` `>` はエスケープし、バッククォートは `ˋ` に置き換えてコードブロックから抜け出せないようにしている。リンク・メンション・書式は効かず、`unfurl_links` と `unfurl_media` は `false`
 
 ## 運用の注意
 
+- 画面の行き来: 各画面のヘッダの「柔道試合アプリ」は TOP（`/`）へ、「フィードバックはこちら」は TOP のフィードバック（`/#feedback`）へ飛ぶ。フィードバックは TOP にだけあり、「← TOPへ戻る」と送信後の「TOPへ戻る」で TOP のメニューに戻る。個人総当たり戦・団体戦の中の「← 個人総当たり戦」「← 団体戦」などは、それぞれの画面の試合一覧（`#top`）に戻る
+- 旧 URL の互換: 個人総当たり戦が `/` にあったころの `/#match-<id>` を開くと、`/league#match-<id>` に `location.replace` で移す。`/league#feedback` と `/team#feedback` は `/#feedback` に移す。`/#top` は TOP のまま
 - 試合データは端末（ブラウザ）の localStorage にだけ保存される。キーは個人総当たり戦が `judo-roundrobin:v1`、団体戦（`/team`）が `judo-team:v1` で、互いに混ざらない。別の端末や別のブラウザとは共有されず、ブラウザのデータを消すと消える。結果を残したいときは「結果をコピー」で LINE などに貼ってもらう
 - 同じブラウザで複数のタブを開いたときは、保存の直前に localStorage を読み直し、試合単位でマージしてから書く。別のタブの変更は `storage` イベントで画面に反映する。入力中の欄・フォーカス・開いている入力画面は保ち、日本語入力の変換中は変換が終わってから反映する
 - 保存できる試合は 500 件まで。上限では「試合作成」を押せなくなり、画面で知らせる。有効のポイントは 99、入力の履歴は新しい 1000 件までに抑える。どれも読み込み時の検証と同じ値。団体戦も同じ値で、キーごとに数える
-- 団体戦（`/team`）は 3対3・5対5・7対7。試合名の初期値は個人戦と同じ「x月 部内試合」。チーム名は「赤」「白」で固定（編集できず、保存データにも持たない）。TOP（`/`）からはリンクしていないので、URL を直接開く。勝ち数の多いチームの勝ちで、本戦がすべて入力済みで勝ち数が同じときだけ代表戦を入力できる。代表戦の出場選手は入力画面で各チームの選手から選び、既定は先鋒（保存データに `rep` がない側も先鋒として扱う）。試合表の記号の欄は、個人戦の表と同じく結果が入っている試合だけ押して編集でき、未入力の試合は「試合開始」「〜から再開」ボタンからの流れで入力する。試合表は、幅 601px 以上では横長（列がポジション）で枠の幅いっぱいに広がり、入りきらなければ横にスクロールする。600px 以下（app.css の `@media(max-width:600px)` と同じ境目）では、行がポジションの縦長の表（ポジション / 赤の選手名 / 赤の記号 / 白の記号 / 白の選手名、最後の行が勝数）に切り替わる。両方の表を描いて CSS で片方を隠し（`display:none` なのでタブ移動や読み上げに出ない）、同じ選手名の欄は入力するともう一方にも反映する。フォーカスの復元は見えている方の欄に戻す。代表戦の結果は、本戦の勝ち数が同じでなくなると勝敗に使わない（データは残る）。フィードバックの「どの画面について？」は D1 の `screen` の CHECK 制約があるため個人戦と同じ値を使い、団体戦の画面では「結果の入力画面」と「その他」だけを出す
+- 団体戦（`/team`）は 3対3・5対5・7対7。試合名の初期値は個人戦と同じ「x月 部内試合」。チーム名は「赤」「白」で固定（編集できず、保存データにも持たない）。TOP（`/`）のメニューから開く。勝ち数の多いチームの勝ちで、本戦がすべて入力済みで勝ち数が同じときだけ代表戦を入力できる。代表戦の出場選手は入力画面で各チームの選手から選び、既定は先鋒（保存データに `rep` がない側も先鋒として扱う）。試合表の記号の欄は、個人戦の表と同じく結果が入っている試合だけ押して編集でき、未入力の試合は「試合開始」「〜から再開」ボタンからの流れで入力する。試合表は、幅 601px 以上では横長（列がポジション）で枠の幅いっぱいに広がり、入りきらなければ横にスクロールする。600px 以下（app.css の `@media(max-width:600px)` と同じ境目）では、行がポジションの縦長の表（ポジション / 赤の選手名 / 赤の記号 / 白の記号 / 白の選手名、最後の行が勝数）に切り替わる。両方の表を描いて CSS で片方を隠し（`display:none` なのでタブ移動や読み上げに出ない）、同じ選手名の欄は入力するともう一方にも反映する。フォーカスの復元は見えている方の欄に戻す。代表戦の結果は、本戦の勝ち数が同じでなくなると勝敗に使わない（データは残る）。フィードバックの「どの画面について？」には、団体戦の作成画面・試合表・結果の入力画面の選択肢がある（「フィードバック API」の `screen` の表）
 - 保存形式を変えるときはキーのバージョンを上げる。読み込み時にスキーマを検証し、壊れたデータなら「データを消して初めからやり直す」画面を出す
 - フィードバックの見方: Slack に通知される。過去分は D1 で見る
 

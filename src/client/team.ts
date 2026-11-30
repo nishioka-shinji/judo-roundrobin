@@ -34,8 +34,8 @@ import {
 } from "./team-domain";
 import { TEAM_STORAGE_KEY, parseTeamState } from "./team-storage";
 import { Persist } from "./persist";
+import { feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
-import { createFeedback } from "./feedback-ui";
 import {
   $,
   LOCAL_NOTE,
@@ -203,8 +203,6 @@ const vBroken = (): string => `<h1>保存データを読み込めませんでし
   <div class="row"><button type="button" class="btn dl ml0" data-act="reset">データを消して初めからやり直す</button></div>
   <p class="note warn">消すと、このブラウザに保存されているすべての試合と結果が消えます。元には戻せません。</p>`;
 
-const fb = createFeedback({ app, home: "団体戦", screens: ["試合入力画面", "その他"], render: () => render() });
-
 const repSelect = (m: TeamMatch, s: Side): string => {
   const opts = m.names[s]
     .map((_, i) => `<option value="${i}"${repIndex(m, s) === i ? " selected" : ""}>${esc(`${POSITIONS[m.size][i]} ${teamPlayerName(m, s, i)}`)}</option>`)
@@ -254,11 +252,14 @@ const bi = createBoutInput<TeamMatch>({
 });
 
 const render = (): void => {
+  const fbUrl = feedbackRedirect(location.hash);
+  if (fbUrl) {
+    location.replace(fbUrl);
+    return;
+  }
   const h = location.hash.slice(1) || "top";
-  fb.unmount();
-  const html = h === "feedback" ? fb.view() : db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
+  const html = db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
   app.innerHTML = (store ? "" : `<p class="note warn mx-top">${NO_STORAGE_NOTE}</p>`) + html;
-  if (h === "feedback") fb.mount();
 };
 
 document.addEventListener("keydown", (e) => {
@@ -291,7 +292,6 @@ function syncName(key: string, value: string, except?: HTMLElement): void {
 app.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === "mname") ui.name = t.value;
-  fb.onInput(t);
   const m = cur();
   if (!m) return;
   if (t.id === "tname") {
@@ -349,7 +349,6 @@ app.addEventListener("click", (e) => {
     if (m && m.res[boutKey(no)] && activeNos(m).includes(no)) bi.run(m, no);
     return;
   }
-  if (fb.onClick(d)) return;
   const a = d.act;
   if (a === "copy") {
     const m = cur();
@@ -399,21 +398,19 @@ app.addEventListener("click", (e) => {
 
 addEventListener("hashchange", () => {
   bi.hide();
-  if (location.hash === "#feedback") fb.resetSent();
   render();
   scrollTo(0, 0);
 });
 
-const FOCUS_KEYS = ["pname", "rep", "c", "w", "go", "back", "size", "bout", "kind", "act"] as const;
+const FOCUS_KEYS = ["pname", "rep", "c", "w", "go", "back", "size", "bout", "act"] as const;
 
 function becomeBroken(): void {
   bi.hide();
   cancelAsk();
-  if (location.hash !== "#feedback") render();
+  render();
 }
 
 function refreshUi(): void {
-  if (location.hash === "#feedback") return;
   if (deferWhileComposing(refreshUi)) return;
   const ob = bi.current();
   if (ob) {

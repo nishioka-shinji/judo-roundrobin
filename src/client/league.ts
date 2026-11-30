@@ -27,8 +27,8 @@ import {
 } from "./domain";
 import { STORAGE_KEY, parseState } from "./storage";
 import { Persist } from "./persist";
+import { feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
-import { createFeedback } from "./feedback-ui";
 import {
   $,
   LOCAL_NOTE,
@@ -168,8 +168,6 @@ const vBroken = (): string => `<h1>保存データを読み込めませんでし
   <div class="row"><button type="button" class="btn dl ml0" data-act="reset">データを消して初めからやり直す</button></div>
   <p class="note warn">消すと、このブラウザに保存されているすべての試合と結果が消えます。元には戻せません。</p>`;
 
-const fb = createFeedback({ app, home: "個人総当たり戦", render: () => render() });
-
 const bi = createBoutInput<Match>({
   bout: (m, no) => {
     const b = bouts(m.names.length).find((x) => x.no === no);
@@ -184,11 +182,14 @@ const bi = createBoutInput<Match>({
 });
 
 const render = (): void => {
+  const fbUrl = feedbackRedirect(location.hash);
+  if (fbUrl) {
+    location.replace(fbUrl);
+    return;
+  }
   const h = location.hash.slice(1) || "top";
-  fb.unmount();
-  const html = h === "feedback" ? fb.view() : db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
+  const html = db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
   app.innerHTML = (store ? "" : `<p class="note warn mx-top">${NO_STORAGE_NOTE}</p>`) + html;
-  if (h === "feedback") fb.mount();
 };
 
 document.addEventListener("keydown", (e) => {
@@ -201,7 +202,6 @@ document.addEventListener("keydown", (e) => {
 app.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === "mname") ui.name = t.value;
-  fb.onInput(t);
   if (t.id === "tname") {
     const m = cur();
     if (m) {
@@ -274,7 +274,6 @@ app.addEventListener("click", (e) => {
     if (no && m.res[pairKey(r, c)]) bi.run(m, no);
     return;
   }
-  if (fb.onClick(d)) return;
   const a = d.act;
   if (a === "copy") {
     const m = cur();
@@ -325,21 +324,19 @@ app.addEventListener("click", (e) => {
 
 addEventListener("hashchange", () => {
   bi.hide();
-  if (location.hash === "#feedback") fb.resetSent();
   render();
   scrollTo(0, 0);
 });
 
-const FOCUS_KEYS = ["name", "c", "w", "go", "back", "n", "cell", "kind", "act"] as const;
+const FOCUS_KEYS = ["name", "c", "w", "go", "back", "n", "cell", "act"] as const;
 
 function becomeBroken(): void {
   bi.hide();
   cancelAsk();
-  if (location.hash !== "#feedback") render();
+  render();
 }
 
 function refreshUi(): void {
-  if (location.hash === "#feedback") return;
   if (deferWhileComposing(refreshUi)) return;
   const ob = bi.current();
   if (ob) {

@@ -173,5 +173,5 @@ export function initPage(): void {
     if (fn) setTimeout(fn, 0);
   });
   for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
-  initAsk();
+  if (document.getElementById("modal")) initAsk();
 }

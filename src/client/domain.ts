@@ -171,7 +171,12 @@ export function normalizeMatchName(value: string, now: Date): string {
 }
 
 export function normalizePlayerName(value: string): string {
-  return value.trim().slice(0, PLAYER_NAME_MAX);
+  return value
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "")
+    .trim()
+    .slice(0, PLAYER_NAME_MAX)
+    .replace(/\p{Cs}/gu, "")
+    .trim();
 }
 
 export function isValidPlayerCount(n: number): boolean {

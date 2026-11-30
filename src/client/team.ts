@@ -36,6 +36,9 @@ import { TEAM_STORAGE_KEY, parseTeamState } from "./team-storage";
 import { Persist } from "./persist";
 import { feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
+import { attachSuggest, comboAttrs } from "./player-suggest";
+import { suggestNames } from "./players-domain";
+import { PLAYERS_STORAGE_KEY, rosterCache } from "./players-storage";
 import {
   $,
   LOCAL_NOTE,
@@ -72,6 +75,30 @@ const db = new Persist<TeamMatch>({
 
 const app = $("app");
 const pmodal = $("pmodal");
+
+const roster = rosterCache(store);
+
+const sg = attachSuggest(app, {
+  match: (el): el is HTMLTextAreaElement => el instanceof HTMLTextAreaElement && el.dataset.pname !== undefined,
+  key: (el) => `pname-${el.dataset.pname}`,
+  candidates: (el, query) => {
+    const m = cur();
+    if (!m) return [];
+    const [s, i] = el.dataset.pname!.split("-") as [Side, string];
+    const used = SIDES.flatMap((x) => m.names[x].filter((_, k) => !(x === s && k === Number(i))));
+    return suggestNames(roster.names(), query, used);
+  },
+});
+
+addEventListener("storage", (e) => {
+  if (e.storageArea !== store || (e.key !== null && e.key !== PLAYERS_STORAGE_KEY)) return;
+  roster.invalidate();
+  sg.refresh();
+});
+
+addEventListener("pageshow", (e) => {
+  if (e.persisted) roster.invalidate();
+});
 
 const ui = {
   size: DEFAULT_TEAM_SIZE as TeamSize,
@@ -136,7 +163,7 @@ const teamHead = (s: Side): string => `<th rowspan="2" class="tn s${s}" scope="r
 const winCell = (m: TeamMatch, s: Side): string => `<td rowspan="2" class="sum win s${s}">${teamWins(m)[s]}</td>`;
 
 const nameCell = (m: TeamMatch, s: Side, no: number): string =>
-  `<td class="pl n${s}"><div class="gw" data-v="${esc(teamPlayerName(m, s, no - 1))}"><textarea data-pname="${s}-${no - 1}" rows="1" cols="1" placeholder="${defaultPlayerName(m.size, s, no - 1)}" aria-label="${esc(`${teamName(s)} ${boutLabel(m, no)} の選手名`)}" maxlength="${PLAYER_NAME_MAX}">${esc(m.names[s][no - 1])}</textarea></div></td>`;
+  `<td class="pl n${s}"><div class="gw" data-v="${esc(teamPlayerName(m, s, no - 1))}"><textarea data-pname="${s}-${no - 1}" rows="1" cols="1" placeholder="${defaultPlayerName(m.size, s, no - 1)}" aria-label="${esc(`${teamName(s)} ${boutLabel(m, no)} の選手名`)}" maxlength="${PLAYER_NAME_MAX}" ${comboAttrs}>${esc(m.names[s][no - 1])}</textarea></div></td>`;
 
 const verticalTable = (m: TeamMatch): string => {
   const rep = needsRep(m);
@@ -258,6 +285,7 @@ const render = (): void => {
     location.replace(fbUrl);
     return;
   }
+  sg.close();
   const h = location.hash.slice(1) || "top";
   const html = db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
   app.innerHTML = (store ? "" : `<p class="note warn mx-top">${NO_STORAGE_NOTE}</p>`) + html;
@@ -428,8 +456,10 @@ function refreshUi(): void {
     }
   }
   const snap = snapshotFocus(app, FOCUS_KEYS);
+  const ss = sg.hold();
   render();
   restoreFocus(app, snap);
+  sg.restore(ss);
 }
 
 render();

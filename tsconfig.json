@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/worker/**/*.ts", "src/shared/**/*.ts", "src/client/domain.ts", "src/client/storage.ts", "src/client/route.ts", "test/**/*.ts"]
+  "include": ["src/worker/**/*.ts", "src/shared/**/*.ts", "src/client/domain.ts", "src/client/storage.ts", "src/client/route.ts", "src/client/players-domain.ts", "src/client/players-storage.ts", "test/**/*.ts"]
 }

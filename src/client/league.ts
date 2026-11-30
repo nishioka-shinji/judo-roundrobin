@@ -29,6 +29,9 @@ import { STORAGE_KEY, parseState } from "./storage";
 import { Persist } from "./persist";
 import { feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
+import { attachSuggest, comboAttrs } from "./player-suggest";
+import { suggestNames } from "./players-domain";
+import { PLAYERS_STORAGE_KEY, rosterCache } from "./players-storage";
 import {
   $,
   LOCAL_NOTE,
@@ -65,6 +68,29 @@ const db = new Persist<Match>({
 
 const app = $("app");
 const pmodal = $("pmodal");
+
+const roster = rosterCache(store);
+
+const sg = attachSuggest(app, {
+  match: (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.dataset.name !== undefined,
+  key: (el) => `name-${el.dataset.name}`,
+  candidates: (el, query) => {
+    const m = cur();
+    if (!m) return [];
+    const i = Number(el.dataset.name);
+    return suggestNames(roster.names(), query, m.names.filter((_, k) => k !== i));
+  },
+});
+
+addEventListener("storage", (e) => {
+  if (e.storageArea !== store || (e.key !== null && e.key !== PLAYERS_STORAGE_KEY)) return;
+  roster.invalidate();
+  sg.refresh();
+});
+
+addEventListener("pageshow", (e) => {
+  if (e.persisted) roster.invalidate();
+});
 
 const ui = {
   n: 4,
@@ -144,7 +170,7 @@ const vMatch = (id: string): string => {
         })
         .join("");
       const s = st[r]!;
-      return `<tr><th><input type="text" data-name="${r}" value="${esc(m.names[r])}" placeholder="${letter(r)}" aria-label="${r + 1}人目の選手名" maxlength="${PLAYER_NAME_MAX}"></th>${cells}
+      return `<tr><th><input type="text" data-name="${r}" value="${esc(m.names[r])}" placeholder="${letter(r)}" aria-label="${r + 1}人目の選手名" maxlength="${PLAYER_NAME_MAX}" ${comboAttrs}></th>${cells}
   <td class="sum">${s.w}</td><td class="sum">${s.l}</td><td class="sum">${s.d}</td><td class="sum rank">${s.rank}</td></tr>`;
     })
     .join("");
@@ -188,6 +214,7 @@ const render = (): void => {
     location.replace(fbUrl);
     return;
   }
+  sg.close();
   const h = location.hash.slice(1) || "top";
   const html = db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
   app.innerHTML = (store ? "" : `<p class="note warn mx-top">${NO_STORAGE_NOTE}</p>`) + html;
@@ -353,8 +380,10 @@ function refreshUi(): void {
     }
   }
   const snap = snapshotFocus(app, FOCUS_KEYS);
+  const ss = sg.hold();
   render();
   restoreFocus(app, snap);
+  sg.restore(ss);
 }
 
 render();

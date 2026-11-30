@@ -4,11 +4,11 @@ import {
   type Result,
   type Side,
   type WinKind,
-  MATCH_NAME_MAX,
   PLAYER_NAME_MAX,
   WIN_LABEL,
   jstDate,
   letter,
+  normalizeMatchName,
   sidePointsText,
 } from "./domain";
 
@@ -41,8 +41,7 @@ export interface TeamMatch {
 export type TeamOutcome =
   | { kind: "progress" }
   | { kind: "win"; side: Side; byRep: boolean }
-  | { kind: "waitRep" }
-  | { kind: "draw" };
+  | { kind: "waitRep" };
 
 export const isTeamSize = (n: unknown): n is TeamSize => (TEAM_SIZES as readonly unknown[]).includes(n);
 
@@ -100,8 +99,7 @@ export function teamOutcome(m: TeamMatch): TeamOutcome {
   const w = teamWins(m);
   if (w.A !== w.B) return { kind: "win", side: w.A > w.B ? "A" : "B", byRep: false };
   const r = m.res[boutKey(repNo(m))];
-  if (!r) return { kind: "waitRep" };
-  if (r === "x") return { kind: "draw" };
+  if (!r || r === "x") return { kind: "waitRep" };
   return { kind: "win", side: r[0] as Side, byRep: true };
 }
 
@@ -109,20 +107,11 @@ export function outcomeText(m: TeamMatch): string {
   const o = teamOutcome(m);
   if (o.kind === "progress") return `${mainPlayed(m)}/${m.size}試合済`;
   if (o.kind === "waitRep") return "引き分け（代表戦待ち）";
-  if (o.kind === "draw") return "引き分け";
   return `${o.byRep ? "代表戦で" : ""}${teamName(m, o.side)}の勝ち`;
 }
 
 export const teamProgressLabel = (m: TeamMatch): string =>
   teamPlayed(m) >= teamTotal(m) ? "全試合終了" : `${teamPlayed(m)}/${teamTotal(m)}試合済`;
-
-export const KIND_LABEL: Record<WinKind | "x", string> = { o: "一本", w: "技あり", y: "有効", x: "引分" };
-
-export function boutKindLabel(m: TeamMatch, no: number): string {
-  const v = m.res[boutKey(no)];
-  if (!v) return "";
-  return v === "x" ? KIND_LABEL.x : KIND_LABEL[v[1] as WinKind];
-}
 
 export function teamNextUnplayed(m: TeamMatch, after: number): number | undefined {
   const open = activeNos(m).filter((no) => !m.res[boutKey(no)]);
@@ -158,14 +147,6 @@ export function teamResultText(m: TeamMatch): string {
   return `${m.name}（${m.date}）\n\n【結果】\n${head}\n\n【試合結果】\n${list.join("\n")}`;
 }
 
-const jstMonth = (now: Date): number => new Date(now.getTime() + 9 * 3600e3).getUTCMonth() + 1;
-
-export const defaultTeamMatchName = (now: Date): string => `${jstMonth(now)}月 団体戦`;
-
-export function normalizeTeamMatchName(value: string, now: Date): string {
-  return value.trim().slice(0, MATCH_NAME_MAX) || defaultTeamMatchName(now);
-}
-
 export function normalizeTeamName(value: string): string {
   return value.trim().slice(0, TEAM_NAME_MAX);
 }
@@ -179,7 +160,7 @@ export function createTeamMatch(opts: { id: string; size: number; name: string; 
   const size = opts.size;
   return {
     id: opts.id,
-    name: normalizeTeamMatchName(opts.name, opts.now),
+    name: normalizeMatchName(opts.name, opts.now),
     date: jstDate(opts.now),
     size,
     teams: { ...DEFAULT_TEAM_NAME },

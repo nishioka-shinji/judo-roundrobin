@@ -122,6 +122,7 @@ export function snapshotFocus(root: HTMLElement, keys: readonly string[]): Focus
     if (!k) return null;
     sel = `[data-${k}="${CSS.escape(a.dataset[k]!)}"]`;
     if (a.dataset.id !== undefined) sel += `[data-id="${CSS.escape(a.dataset.id)}"]`;
+    if (a.dataset.side !== undefined) sel += `[data-side="${CSS.escape(a.dataset.side)}"]`;
   }
   if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) {
     return { sel, value: a.value, start: a.selectionStart, end: a.selectionEnd };

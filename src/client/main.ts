@@ -175,7 +175,7 @@ const bi = createBoutInput<Match>({
     const b = bouts(m.names.length).find((x) => x.no === no);
     return b && { key: pairKey(b.i, b.j), label: `第${no}試合`, names: [playerName(m, b.i), playerName(m, b.j)] };
   },
-  heading: (m, no) => `第${no}試合 <span class="prog">（全${total(m)}試合・入力済み ${playedCount(m)}）</span>`,
+  headingHtml: (m, no) => `第${no}試合 <span class="prog">（全${total(m)}試合・入力済み ${playedCount(m)}）</span>`,
   next: nextUnplayed,
   resultText,
   doneNote: () => "順位は総当たり表で確認できます。",

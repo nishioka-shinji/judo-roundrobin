@@ -6,13 +6,10 @@ import {
   POSITIONS,
   TEAM_SIZES,
   activeNos,
-  boutKindLabel,
   boutLabel,
   boutPlayers,
   createTeamMatch,
-  defaultTeamMatchName,
   needsRep,
-  normalizeTeamMatchName,
   normalizeTeamName,
   outcomeText,
   repNo,
@@ -56,9 +53,8 @@ describe("team match creation", () => {
   });
 
   it("normalizes names", () => {
-    expect(defaultTeamMatchName(NOW)).toBe("11月 団体戦");
-    expect(normalizeTeamMatchName("   ", NOW)).toBe("11月 団体戦");
-    expect(normalizeTeamMatchName(" 錬成会 ", NOW)).toBe("錬成会");
+    expect(team(5).name).toBe("11月 部内試合");
+    expect(createTeamMatch({ id: "x", size: 3, name: " 錬成会 ", now: NOW }).name).toBe("錬成会");
     expect(normalizeTeamName(` ${"あ".repeat(25)} `)).toBe("あ".repeat(20));
   });
 
@@ -109,7 +105,24 @@ describe("team result", () => {
     expect(teamOutcome(m)).toEqual({ kind: "win", side: "B", byRep: true });
     expect(outcomeText(m)).toBe("代表戦で白の勝ち");
     m.res["4"] = "x";
-    expect(outcomeText(m)).toBe("引き分け");
+    expect(teamOutcome(m)).toEqual({ kind: "waitRep" });
+  });
+
+  it("finds the next bout to enter", () => {
+    const m = team(5, { "2": "Ao", "4": "Bo" });
+    expect(teamNextUnplayed(m, 0)).toBe(1);
+    expect(teamNextUnplayed(m, 1)).toBe(3);
+    expect(teamNextUnplayed(m, 3)).toBe(5);
+    m.res["1"] = "Ao";
+    m.res["3"] = "Bw";
+    expect(teamNextUnplayed(m, 3)).toBe(5);
+    m.res["5"] = "x";
+    expect(teamNextUnplayed(m, 5)).toBe(6);
+    expect(teamNextUnplayed(m, 0)).toBe(6);
+    m.res["6"] = "Ay";
+    expect(teamNextUnplayed(m, 0)).toBeUndefined();
+    m.res["5"] = "Ao";
+    expect(teamNextUnplayed(m, 0)).toBeUndefined();
   });
 
   it("ignores a representative result when the wins are no longer equal", () => {
@@ -120,7 +133,7 @@ describe("team result", () => {
     expect(teamTotal(m)).toBe(3);
   });
 
-  it("labels progress and the content of each bout", () => {
+  it("labels progress", () => {
     const m = team(3, { "1": "Ao", "2": "Bw" });
     expect(teamProgressLabel(m)).toBe("2/3試合済");
     m.res["3"] = "Ay";
@@ -129,7 +142,6 @@ describe("team result", () => {
     expect(teamProgressLabel(m)).toBe("3/4試合済");
     m.res["4"] = "Aw";
     expect(teamProgressLabel(m)).toBe("全試合終了");
-    expect([1, 2, 3, 4, 5].map((no) => boutKindLabel(team(5, { "1": "Ao", "2": "Bw", "3": "Ay", "4": "x" }), no))).toEqual(["一本", "技あり", "有効", "引分", ""]);
   });
 
   it("marks cells like the round-robin table", () => {
@@ -200,6 +212,10 @@ describe("team storage", () => {
     expect(parseTeamState(null)).toEqual({ status: "empty", state: { matches: [] } });
   });
 
+  it("accepts draws in main bouts", () => {
+    expect(parseTeamState(withMatch({ res: { "1": "x", "5": "x", "6": "Bo" } })).status).toBe("ok");
+  });
+
   it("accepts a match saved without optional sc, hist and rep", () => {
     expect(parseTeamState(withMatch({ sc: undefined, hist: undefined, rep: undefined })).status).toBe("ok");
   });
@@ -234,6 +250,13 @@ describe("team storage", () => {
     ["points over cap", withMatch({ sc: { "1": { A: { w: 3 }, B: {} } } })],
     ["history out of range", withMatch({ hist: [7] })],
     ["history too long", withMatch({ hist: Array(MAX_HIST + 1).fill(1) })],
+    ["rep negative", withMatch({ rep: { A: -1 } })],
+    ["rep fraction", withMatch({ rep: { A: 1.5 } })],
+    ["rep string", withMatch({ rep: { A: "0" } })],
+    ["rep array", withMatch({ rep: [] })],
+    ["extra names side", withMatch({ names: { A: ["A", "B", "C", "D", "E"], B: ["F", "G", "H", "I", "J"], C: ["K", "L", "M", "N", "O"] } })],
+    ["non-string team name", withMatch({ teams: { A: 1, B: "白" } })],
+    ["draw in the representative bout", withMatch({ res: { "1": "Aw", "6": "x" } })],
   ])("rejects broken data: %s", (_, raw) => {
     expect(parseTeamState(raw)).toEqual({ status: "invalid" });
   });

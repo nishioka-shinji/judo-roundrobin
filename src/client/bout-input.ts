@@ -18,16 +18,17 @@ export interface BoutInfo {
 
 export interface BoutHost<M extends BoutMatch> {
   bout(m: M, no: number): BoutInfo | undefined;
-  heading(m: M, no: number): string;
+  headingHtml(m: M, no: number): string;
   next(m: M, after: number): number | undefined;
   resultText(m: M): string;
   doneNote(m: M): string;
   touch(id: string): void;
   render(): void;
-  extra?(m: M, no: number): string;
-  nextText?(m: M, no: number, next: number): string | undefined;
-  goNote?(m: M, no: number, next: number | undefined): string;
+  extraHtml?(m: M, no: number): string;
+  nextHtml?(m: M, no: number, next: number): string | undefined;
+  goNoteHtml?(m: M, no: number, next: number | undefined): string;
   extraChange?(m: M, no: number, el: HTMLElement): boolean;
+  allowDraw?(m: M, no: number): boolean;
 }
 
 export type OpenBout = { id: string; no: number; edit: boolean } | { id: string; done: true };
@@ -77,7 +78,8 @@ export function createBoutInput<M extends BoutMatch>(host: BoutHost<M>) {
       }
       const q = t.closest("[data-back]");
       if (!q) return;
-      const pv = m.hist.pop();
+      let pv = m.hist.pop();
+      while (pv && !host.bout(m, pv)) pv = m.hist.pop();
       host.touch(m.id);
       if (pv) run(m, pv);
     };
@@ -95,7 +97,7 @@ export function createBoutInput<M extends BoutMatch>(host: BoutHost<M>) {
     const toTop = moved || !pmodal.classList.contains("on") || !openBout || !("no" in openBout);
     openBout = { id: m.id, no, edit };
     const sc = m.sc[k] ?? { A: {}, B: {} };
-    $("ptext").innerHTML = host.heading(m, no);
+    $("ptext").innerHTML = host.headingHtml(m, no);
     const pb = $("pbody");
     const sides: [Side, string, string][] = [
       ["A", b.names[0], b.who?.[0] ?? b.names[0]],
@@ -125,13 +127,13 @@ export function createBoutInput<M extends BoutMatch>(host: BoutHost<M>) {
     const go =
       last && edit
         ? ""
-        : `<button type="button" class="btn block go" data-go="1" ${v ? "" : "disabled"}>${last ? (v ? "入力を終える" : "結果を選んでください") : (host.nextText?.(m, no, nx!) ?? `次の試合を始める（${esc(host.bout(m, nx!)?.label ?? "")}）`)}</button>${host.goNote?.(m, no, nx) ?? ""}`;
-    pb.innerHTML = `<div class="bout${moved ? " flash" : ""}"><span class="bno">${esc(b.title ?? b.label)}</span><span class="pn sA">${esc(b.names[0])}</span><span class="vs">対</span><span class="pn sB">${esc(b.names[1])}</span></div>${host.extra?.(m, no) ?? ""}
+        : `<button type="button" class="btn block go" data-go="1" ${v ? "" : "disabled"}>${last ? (v ? "入力を終える" : "結果を選んでください") : (host.nextHtml?.(m, no, nx!) ?? `次の試合を始める（${esc(host.bout(m, nx!)?.label ?? "")}）`)}</button>${host.goNoteHtml?.(m, no, nx) ?? ""}`;
+    pb.innerHTML = `<div class="bout${moved ? " flash" : ""}"><span class="bno">${esc(b.title ?? b.label)}</span><span class="pn sA">${esc(b.names[0])}</span><span class="vs">対</span><span class="pn sB">${esc(b.names[1])}</span></div>${host.extraHtml?.(m, no) ?? ""}
   <p class="sh">ポイント</p>
   <div class="side">${counters}</div>
   <p class="sh">結果 <span class="tred">（ポイントから自動では決まりません。審判の判定を選んでください）</span></p>
   <div class="side">${winButtons}</div>
-  <button type="button" class="draw ${v === "x" ? "cur" : ""}" data-w="x">${cross()}<span>引き分け</span></button>
+  ${host.allowDraw?.(m, no) ?? true ? `<button type="button" class="draw ${v === "x" ? "cur" : ""}" data-w="x">${cross()}<span>引き分け</span></button>` : ""}
   <div class="row backrow"><button type="button" class="btn ghost sm grow" data-back="1" ${m.hist.length ? "" : "disabled"}>← 前の試合に戻る</button></div>
   ${go}`;
     pb.onchange = (ev) => {

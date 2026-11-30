@@ -1,4 +1,4 @@
-import { type Side, MATCH_NAME_MAX, MAX_MATCHES, PLAYER_NAME_MAX } from "./domain";
+import { type Side, MATCH_NAME_MAX, MAX_MATCHES, PLAYER_NAME_MAX, defaultMatchName, normalizeMatchName } from "./domain";
 import {
   type TeamMatch,
   type TeamSize,
@@ -11,16 +11,13 @@ import {
   TEAM_SIZES,
   activeNos,
   boutKey,
-  boutKindLabel,
   boutLabel,
   boutPlayers,
   createTeamMatch,
   defaultPlayerName,
-  defaultTeamMatchName,
   mainNos,
   mainPlayed,
   needsRep,
-  normalizeTeamMatchName,
   normalizeTeamName,
   normalizeTeamPlayerName,
   outcomeText,
@@ -42,6 +39,7 @@ import { createBoutInput } from "./bout-input";
 import { createFeedback } from "./feedback-ui";
 import {
   $,
+  LOCAL_NOTE,
   NO_STORAGE_NOTE,
   ask,
   cancelAsk,
@@ -77,15 +75,13 @@ const pmodal = $("pmodal");
 
 const ui = {
   size: DEFAULT_TEAM_SIZE as TeamSize,
-  name: defaultTeamMatchName(new Date()),
+  name: defaultMatchName(new Date()),
 };
 
 const cur = (): TeamMatch | undefined => {
   const h = location.hash;
   return h.startsWith("#match-") ? db.state.matches.find((x) => x.id === h.slice(7)) : undefined;
 };
-
-const TEAM_NOTE = "試合の記録はこの端末のブラウザにだけ保存されます。";
 
 const sizeLabel = (n: number): string => `${n}対${n}`;
 
@@ -101,16 +97,16 @@ const vTop = (): string => {
     ? db.state.matches
         .map(
           (m) =>
-            `<li class="mrow"><a href="#match-${esc(m.id)}" class="grow"><span class="t">${esc(m.name || defaultTeamMatchName(now))}</span><span class="m">${esc(m.date)} ・ ${sizeLabel(m.size)} ・ ${esc(outcomeText(m))}</span></a><button type="button" class="btn sm dl" data-act="delmatch" data-id="${esc(m.id)}" aria-label="${esc(m.name)} を削除">削除</button></li>`,
+            `<li class="mrow"><a href="#match-${esc(m.id)}" class="grow"><span class="t">${esc(m.name || defaultMatchName(now))}</span><span class="m">${esc(m.date)} ・ ${sizeLabel(m.size)} ・ ${esc(outcomeText(m))}</span></a><button type="button" class="btn sm dl" data-act="delmatch" data-id="${esc(m.id)}" aria-label="${esc(m.name)} を削除">削除</button></li>`,
         )
         .join("")
     : `<li class="empty">まだ試合がありません。</li>`;
   const last = ui.size - 1;
   return `<h1>団体戦</h1><p class="lead mb8">人数を選んで試合を作り、試合表に勝敗を記入します。</p>
-<p class="note warn mx-top">${TEAM_NOTE}</p>
+<p class="note warn mx-top">${LOCAL_NOTE}</p>
 <div class="panel"><div class="create">
 <div><label>人数</label><div class="nums" role="group" aria-label="人数">${sizes}</div></div>
-<div class="field"><label for="mname">試合名</label><input type="text" id="mname" value="${esc(ui.name)}" placeholder="${esc(defaultTeamMatchName(now))}" maxlength="${MATCH_NAME_MAX}"></div>
+<div class="field"><label for="mname">試合名</label><input type="text" id="mname" value="${esc(ui.name)}" placeholder="${esc(defaultMatchName(now))}" maxlength="${MATCH_NAME_MAX}"></div>
 <button type="button" class="btn" data-act="create"${full ? " disabled" : ""}>試合作成</button></div>${full ? `<p class="note warn mt10">保存できる試合は${MAX_MATCHES}件までです。新しく作るには、不要な試合を削除してください。</p>` : ""}
 <p class="note mt10">${sizeLabel(ui.size)}（${POSITIONS[ui.size].join("・")}）。選手名は ${DEFAULT_TEAM_NAME.A} ${defaultPlayerName(ui.size, "A", 0)}〜${defaultPlayerName(ui.size, "A", last)}、${DEFAULT_TEAM_NAME.B} ${defaultPlayerName(ui.size, "B", 0)}〜${defaultPlayerName(ui.size, "B", last)} で作られ、試合画面で書き換えられます。</p></div>
 <h2>作成した試合</h2>
@@ -122,9 +118,11 @@ const boutAria = (m: TeamMatch, no: number): string => {
   return `${boutLabel(m, no)} ${a} 対 ${b}`;
 };
 
+const markAria = (m: TeamMatch, no: number, s: Side): string => `${boutAria(m, no)}（${DEFAULT_TEAM_NAME[s]}の結果を編集）`;
+
 const markCell = (m: TeamMatch, no: number, s: Side, active: boolean): string => {
   if (!active) return `<td class="mc na"><div class="cellv">−</div></td>`;
-  return `<td class="mc"><button type="button" data-bout="${no}" data-side="${s}" aria-label="${esc(`${boutAria(m, no)}（${DEFAULT_TEAM_NAME[s]}の結果を編集）`)}">${mark(teamCellMark(m, no, s))}</button></td>`;
+  return `<td class="mc"><button type="button" data-bout="${no}" data-side="${s}" aria-label="${esc(markAria(m, no, s))}">${mark(teamCellMark(m, no, s))}</button></td>`;
 };
 
 const repCell = (m: TeamMatch, s: Side): string => {
@@ -156,18 +154,11 @@ const markRow = (m: TeamMatch, s: Side): string => {
   return `<tr class="mr s${s}">${s === "B" ? teamHead(m, s) : ""}${cells}${s === "B" ? winCell(m, s) : ""}</tr>`;
 };
 
-const kindRow = (m: TeamMatch): string => {
-  const rep = needsRep(m);
-  const cells = [...mainNos(m), repNo(m)].map((no) => `<td class="kd">${no === repNo(m) && !rep ? "" : esc(boutKindLabel(m, no))}</td>`).join("");
-  return `<tr class="kr"><th class="kh">内容</th>${cells}<td class="kd"></td></tr>`;
-};
-
 const scoreLine = (m: TeamMatch): string => {
   const o = teamOutcome(m);
   const name = (s: Side) => `<span class="s${s} tc">${esc(teamName(m, s))}</span>`;
   if (o.kind === "progress") return `本戦 ${mainPlayed(m)}/${m.size}試合済`;
   if (o.kind === "waitRep") return "同数のため、代表戦で勝敗を決めます";
-  if (o.kind === "draw") return "引き分け";
   return `${o.byRep ? "代表戦で " : ""}${name(o.side)} の勝ち`;
 };
 
@@ -190,12 +181,12 @@ const vMatch = (id: string): string => {
         }</button>`
       : `<button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
   return `<p class="back"><a href="#top" class="link">← 団体戦</a></p>
-  <h1 class="m0"><input type="text" class="title" id="tname" value="${esc(m.name)}" placeholder="${esc(defaultTeamMatchName(now))}" aria-label="試合名（押して編集）" maxlength="${MATCH_NAME_MAX}"></h1>
+  <h1 class="m0"><input type="text" class="title" id="tname" value="${esc(m.name)}" placeholder="${esc(defaultMatchName(now))}" aria-label="試合名（押して編集）" maxlength="${MATCH_NAME_MAX}"></h1>
   <div class="row"><span class="sub" id="tmsub">${esc(subText(m))}</span></div>
-  <p class="note warn mt6">${TEAM_NOTE}</p>
+  <p class="note warn mt6">${LOCAL_NOTE}</p>
   <div id="tmscore">${scoreboard(m)}</div>
   ${action}
-  <div class="scroll"><table class="rr tm"><thead><tr><th class="tl">団体名</th>${head}<th>勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${kindRow(m)}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
+  <div class="scroll"><table class="rr tm"><thead><tr><th class="tl">団体名</th>${head}<th>勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
   <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>記号を押すと結果を編集できます。表は横にスクロールできます。</span></div>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;
 };
@@ -227,23 +218,24 @@ const bi = createBoutInput<TeamMatch>({
       who: [`${teamName(m, "A")} ${names[0]}`, `${teamName(m, "B")} ${names[1]}`],
     };
   },
-  heading: (m, no) =>
+  headingHtml: (m, no) =>
     `${esc(no === repNo(m) ? REP_LABEL : `${boutLabel(m, no)}戦`)} <span class="prog">（本戦${m.size}試合・入力済み ${mainPlayed(m)}）</span>`,
-  nextText: (m, _no, nx) => {
+  nextHtml: (m, _no, nx) => {
     if (nx !== repNo(m)) return undefined;
     const w = teamWins(m);
     return `${w.A}勝${w.B}敗の同数です。${REP_LABEL}を入力する`;
   },
-  goNote: (m, _no, nx) => (nx === repNo(m) ? `<p class="note mt0 ctr">勝ち数に差がつけば「入力を終える」になります。</p>` : ""),
+  goNoteHtml: (m, _no, nx) => (nx === repNo(m) ? `<p class="note mt0 ctr">勝ち数に差がつけば「入力を終える」になります。</p>` : ""),
   next: teamNextUnplayed,
   resultText: teamResultText,
   doneNote: (m) => `${outcomeText(m)}。勝ち数は試合表で確認できます。`,
   touch: (id) => db.touch(id),
   render: () => render(),
-  extra: (m, no) =>
+  extraHtml: (m, no) =>
     no === repNo(m)
       ? `<p class="sh">代表戦に出る選手（選ばなくても入力できます）</p><div class="side repsel">${SIDES.map((s) => repSelect(m, s)).join("")}</div>`
       : "",
+  allowDraw: (m, no) => no !== repNo(m),
   extraChange: (m, _no, el) => {
     const s = el.dataset.rep as Side | undefined;
     if (!s || !(el instanceof HTMLSelectElement)) return false;
@@ -269,7 +261,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 function refreshNames(m: TeamMatch): void {
-  app.querySelectorAll<HTMLElement>("[data-bout]").forEach((b) => b.setAttribute("aria-label", boutAria(m, Number(b.dataset.bout))));
+  app.querySelectorAll<HTMLElement>("[data-bout]").forEach((b) => b.setAttribute("aria-label", markAria(m, Number(b.dataset.bout), b.dataset.side as Side)));
   for (const s of SIDES) {
     const el = app.querySelector<HTMLElement>(`[data-repname="${s}"]`);
     if (el) el.outerHTML = repCell(m, s);
@@ -287,7 +279,7 @@ app.addEventListener("input", (e) => {
   const m = cur();
   if (!m) return;
   if (t.id === "tname") {
-    m.name = normalizeTeamMatchName(t.value, new Date());
+    m.name = normalizeMatchName(t.value, new Date());
     db.touch(m.id);
   }
   if (t.dataset.team !== undefined) {
@@ -372,7 +364,7 @@ app.addEventListener("click", (e) => {
       render();
       return;
     }
-    ui.name = defaultTeamMatchName(new Date());
+    ui.name = defaultMatchName(new Date());
     location.hash = "match-" + m.id;
     return;
   }

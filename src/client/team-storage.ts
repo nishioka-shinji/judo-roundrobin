@@ -40,7 +40,12 @@ function parseTeamMatch(v: unknown): TeamMatch {
   }
   if (!isRecord(raw.res)) fail();
   const res: Record<string, Result> = {};
-  for (const [k, r] of Object.entries(raw.res as Record<string, unknown>)) res[boutKeyFor(k, size)] = parseResult(r);
+  for (const [k, r] of Object.entries(raw.res as Record<string, unknown>)) {
+    const key = boutKeyFor(k, size);
+    const v = parseResult(r);
+    if (v === "x" && key === String(size + 1)) fail();
+    res[key] = v;
+  }
   const sc: Record<string, BoutPoints> = {};
   if (raw.sc !== undefined) {
     if (!isRecord(raw.sc)) fail();

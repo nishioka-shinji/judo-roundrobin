@@ -5,7 +5,7 @@
 ## 構成
 
 - `public/`: 静的アセット（`index.html`、`league.html`、`team.html`、`app.css`、`robots.txt`、`_headers`、`.assetsignore`、`404.html`）。`public/top.js`、`public/league.js`、`public/team.js` はビルド成果物で git 管理しない。`/` が TOP（`index.html`。個人総当たり戦と団体戦を選ぶメニューとフィードバック）、`/league` が個人総当たり戦、`/team` が団体戦。`/league` と `/team` は Workers Assets の既定の html_handling（`auto-trailing-slash`）で `league.html` と `team.html` を返す（`/league.html` や `/team/` などは拡張子と末尾の `/` を除いた URL へリダイレクト）
-- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ。団体戦と共有する）、`team-domain.ts`（団体戦のポジション・勝ち数・勝敗・代表戦・結果コピー文面・入力値の正規化）と `team-storage.ts`（団体戦のスキーマ検証）は DOM に依存しない。`route.ts`（旧 URL からの移し先）も DOM に依存しない。画面は TOP が `top.ts`（`/`）、個人総当たり戦が `league.ts`（`/league`）、団体戦が `team.ts`（`/team`）。共通の DOM まわりは `ui.ts`（記号・トースト・確認ダイアログ・フォーカスの保存と復元）、`persist.ts`（localStorage への保存と別タブの変更の反映）、`bout-input.ts`（結果の入力画面 `#pmodal`）、`feedback-ui.ts`（フィードバックの画面と送信。TOP だけが使う）
+- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ。団体戦と共有する）、`team-domain.ts`（団体戦のポジション・勝ち数・勝敗・代表戦・結果コピー文面・入力値の正規化）と `team-storage.ts`（団体戦のスキーマ検証）は DOM に依存しない。`route.ts`（旧 URL からの移し先）も DOM に依存しない。画面は TOP が `top.ts`（`/`）、個人総当たり戦が `league.ts`（`/league`）、団体戦が `team.ts`（`/team`）。共通の DOM まわりは `ui.ts`（記号・トースト・確認ダイアログ・フォーカスの保存と復元・個人総当たり戦と団体戦の作成画面の切り替えタブ）、`persist.ts`（localStorage への保存と別タブの変更の反映）、`bout-input.ts`（結果の入力画面 `#pmodal`）、`feedback-ui.ts`（フィードバックの画面と送信。TOP だけが使う）
 - `src/shared/`: フロントと Worker の両方で使うもの。`feedback.ts`（フィードバック入力の検証）と `turnstile.ts`（Turnstile の action）
 - `src/worker/`: `POST /api/feedback` だけを持つ Worker。`/api/*` 以外は Worker を通らず静的アセットだけで返る（`run_worker_first = ["/api/*"]`、`not_found_handling = "404-page"`）
 - `migrations/`: D1 マイグレーション（`wrangler d1 migrations`）
@@ -251,7 +251,7 @@ Workers Builds の設定:
 
 ## 運用の注意
 
-- 画面の行き来: 各画面のヘッダの「柔道試合アプリ」は TOP（`/`）へ、「フィードバックはこちら」は TOP のフィードバック（`/#feedback`）へ飛ぶ。フィードバックは TOP にだけあり、「← TOPへ戻る」と送信後の「TOPへ戻る」で TOP のメニューに戻る。個人総当たり戦・団体戦の中の「← 個人総当たり戦」「← 団体戦」などは、それぞれの画面の試合一覧（`#top`）に戻る
+- 画面の行き来: 各画面のヘッダの「柔道試合アプリ」は TOP（`/`）へ、「フィードバックはこちら」は TOP のフィードバック（`/#feedback`）へ飛ぶ。フィードバックは TOP にだけあり、「← TOPへ戻る」と送信後の「TOPへ戻る」で TOP のメニューに戻る。個人総当たり戦・団体戦の中の「← 個人総当たり戦」「← 団体戦」などは、それぞれの画面の試合一覧（`#top`）に戻る。個人総当たり戦と団体戦の作成画面（試合一覧）には、見出しの上に「個人総当たり戦 ｜ 団体戦」の切り替えタブがあり、`/league` と `/team` を行き来できる（試合表画面と結果の入力画面には出さない）
 - 旧 URL の互換: 個人総当たり戦が `/` にあったころの `/#match-<id>` を開くと、`/league#match-<id>` に `location.replace` で移す。`/league#feedback` と `/team#feedback` は `/#feedback` に移す。`/#top` は TOP のまま
 - 試合データは端末（ブラウザ）の localStorage にだけ保存される。キーは個人総当たり戦が `judo-roundrobin:v1`、団体戦（`/team`）が `judo-team:v1` で、互いに混ざらない。別の端末や別のブラウザとは共有されず、ブラウザのデータを消すと消える。結果を残したいときは「結果をコピー」で LINE などに貼ってもらう
 - 同じブラウザで複数のタブを開いたときは、保存の直前に localStorage を読み直し、試合単位でマージしてから書く。別のタブの変更は `storage` イベントで画面に反映する。入力中の欄・フォーカス・開いている入力画面は保ち、日本語入力の変換中は変換が終わってから反映する

@@ -49,6 +49,7 @@ import {
   initPage,
   isComposing,
   mark,
+  modeTabs,
   probeStorage,
   restoreFocus,
   ring,
@@ -101,7 +102,7 @@ const vTop = (): string => {
         .join("")
     : `<li class="empty">まだ試合がありません。</li>`;
   const last = ui.size - 1;
-  return `<h1>団体戦</h1><p class="lead mb8">人数を選んで試合を作り、試合表に勝敗を記入します。</p>
+  return `${modeTabs("team")}<h1>団体戦</h1><p class="lead mb8">人数を選んで試合を作り、試合表に勝敗を記入します。</p>
 <p class="note warn mx-top">${LOCAL_NOTE}</p>
 <div class="panel"><div class="create">
 <div><label>人数</label><div class="nums" role="group" aria-label="人数">${sizes}</div></div>

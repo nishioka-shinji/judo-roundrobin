@@ -176,7 +176,7 @@ const vMatch = (id: string): string => {
     .join("");
   const action =
     played < total(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入力し、準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
+      ? `${played ? "" : `<p class="note mt14">選手名を入力するか、登録した選手から選んでください。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
       : `<p class="note mt14 done">全試合の入力が終わりました。</p><button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
   return `<p class="back"><a href="#top" class="link">← 個人総当たり戦</a></p>
   <h1 class="m0"><input type="text" class="title" id="tname" value="${esc(m.name)}" placeholder="${esc(defaultMatchName(now))}" aria-label="試合名（押して編集）" maxlength="${MATCH_NAME_MAX}"></h1>

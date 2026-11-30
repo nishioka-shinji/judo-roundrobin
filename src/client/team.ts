@@ -210,7 +210,7 @@ const vMatch = (id: string): string => {
   const head = [...mainNos(m), repNo(m)].map((no) => `<th class="pc">${boutLabel(m, no)}</th>`).join("");
   const action =
     played < teamTotal(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入力し、準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
+      ? `${played ? "" : `<p class="note mt14">選手名を入力するか、登録した選手から選んでください。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
           !played ? "試合開始" : nx === repNo(m) ? `${REP_LABEL}を入力する` : `${boutLabel(m, nx!)}から再開`
         }</button>`
       : `<button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;

@@ -1,9 +1,22 @@
-export const FEEDBACK_SCREENS = ["TOP画面", "試合表画面", "試合入力画面", "その他"] as const;
+export const FEEDBACK_SCREENS = [
+  "メニュー画面",
+  "TOP画面",
+  "試合表画面",
+  "試合入力画面",
+  "団体戦作成画面",
+  "団体戦試合表画面",
+  "団体戦試合入力画面",
+  "その他",
+] as const;
 export type FeedbackScreen = (typeof FEEDBACK_SCREENS)[number] | "";
 export const FEEDBACK_SCREEN_LABELS: Record<(typeof FEEDBACK_SCREENS)[number], string> = {
-  TOP画面: "総当たり作成画面",
-  試合表画面: "総当たり表",
-  試合入力画面: "結果の入力画面",
+  メニュー画面: "TOP画面",
+  TOP画面: "個人戦の作成画面",
+  試合表画面: "個人戦の総当たり表",
+  試合入力画面: "個人戦の結果の入力画面",
+  団体戦作成画面: "団体戦の作成画面",
+  団体戦試合表画面: "団体戦の試合表",
+  団体戦試合入力画面: "団体戦の結果の入力画面",
   その他: "その他",
 };
 

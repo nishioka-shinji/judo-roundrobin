@@ -45,7 +45,7 @@ if (production && !env) {
 }
 
 await build({
-  entryPoints: { app: "src/client/main.ts", team: "src/client/team.ts" },
+  entryPoints: { top: "src/client/top.ts", league: "src/client/league.ts", team: "src/client/team.ts" },
   bundle: true,
   format: "esm",
   target: "es2022",

@@ -118,9 +118,9 @@ const boutAria = (m: TeamMatch, no: number): string => {
 const markAria = (m: TeamMatch, no: number, s: Side): string => `${boutAria(m, no)}（${teamName(s)}の結果を編集）`;
 
 const markCell = (m: TeamMatch, no: number, s: Side, active: boolean): string => {
-  if (!active) return `<td class="mc na"><div class="cellv">−</div></td>`;
-  if (!m.res[boutKey(no)]) return `<td class="mc"><div class="cellv"></div></td>`;
-  return `<td class="mc"><button type="button" data-bout="${no}" data-side="${s}" aria-label="${esc(markAria(m, no, s))}">${mark(teamCellMark(m, no, s))}</button></td>`;
+  if (!active) return `<td class="mc m${s} na"><div class="cellv">−</div></td>`;
+  if (!m.res[boutKey(no)]) return `<td class="mc m${s}"><div class="cellv"></div></td>`;
+  return `<td class="mc m${s}"><button type="button" data-bout="${no}" data-side="${s}" aria-label="${esc(markAria(m, no, s))}">${mark(teamCellMark(m, no, s))}</button></td>`;
 };
 
 const repCell = (m: TeamMatch, s: Side): string => {
@@ -133,12 +133,23 @@ const teamHead = (s: Side): string => `<th rowspan="2" class="tn s${s}" scope="r
 
 const winCell = (m: TeamMatch, s: Side): string => `<td rowspan="2" class="sum win s${s}">${teamWins(m)[s]}</td>`;
 
+const nameCell = (m: TeamMatch, s: Side, no: number): string =>
+  `<td class="pl n${s}"><div class="gw" data-v="${esc(teamPlayerName(m, s, no - 1))}"><textarea data-pname="${s}-${no - 1}" rows="1" cols="1" placeholder="${defaultPlayerName(m.size, s, no - 1)}" aria-label="${esc(`${teamName(s)} ${boutLabel(m, no)} の選手名`)}" maxlength="${PLAYER_NAME_MAX}">${esc(m.names[s][no - 1])}</textarea></div></td>`;
+
+const verticalTable = (m: TeamMatch): string => {
+  const rep = needsRep(m);
+  const w = teamWins(m);
+  const rows = mainNos(m)
+    .map((no) => `<tr><th class="ps" scope="row">${boutLabel(m, no)}</th>${nameCell(m, "A", no)}${markCell(m, no, "A", true)}${markCell(m, no, "B", true)}${nameCell(m, "B", no)}</tr>`)
+    .join("");
+  const repRow = `<tr class="rpr"><th class="ps" scope="row">${REP_LABEL}</th>${repCell(m, "A")}${markCell(m, repNo(m), "A", rep)}${markCell(m, repNo(m), "B", rep)}${repCell(m, "B")}</tr>`;
+  const winRow = `<tr class="wr"><th class="ps" scope="row">勝数</th><td></td><td class="sum win sA">${w.A}</td><td class="sum win sB">${w.B}</td><td></td></tr>`;
+  return `<table class="rr tv"><colgroup><col class="cps"><col><col class="cmk"><col class="cmk"><col></colgroup><thead><tr><th class="tl"></th><th colspan="2" class="sA">${teamName("A")}</th><th colspan="2" class="sB">${teamName("B")}</th></tr></thead><tbody>${rows}${repRow}${winRow}</tbody></table>`;
+};
+
 const nameRow = (m: TeamMatch, s: Side): string => {
   const pos = mainNos(m)
-    .map(
-      (no) =>
-        `<td class="pl"><div class="gw" data-v="${esc(teamPlayerName(m, s, no - 1))}"><textarea data-pname="${s}-${no - 1}" rows="1" cols="1" placeholder="${defaultPlayerName(m.size, s, no - 1)}" aria-label="${esc(`${teamName(s)} ${boutLabel(m, no)} の選手名`)}" maxlength="${PLAYER_NAME_MAX}">${esc(m.names[s][no - 1])}</textarea></div></td>`,
-    )
+    .map((no) => nameCell(m, s, no))
     .join("");
   return `<tr class="nm s${s}">${s === "A" ? teamHead(s) : ""}${pos}${repCell(m, s)}${s === "A" ? winCell(m, s) : ""}</tr>`;
 };
@@ -180,7 +191,8 @@ const vMatch = (id: string): string => {
   <p class="note warn mt6">${LOCAL_NOTE}</p>
   <div id="tmscore">${scoreboard(m)}</div>
   ${action}
-  <div class="scroll"><table class="rr tm n${m.size}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
+  <div class="scroll tvw">${verticalTable(m)}</div>
+  <div class="scroll tmw"><table class="rr tm n${m.size}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
   <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;
 };
@@ -257,13 +269,21 @@ document.addEventListener("keydown", (e) => {
 function refreshNames(m: TeamMatch): void {
   app.querySelectorAll<HTMLElement>("[data-bout]").forEach((b) => b.setAttribute("aria-label", markAria(m, Number(b.dataset.bout), b.dataset.side as Side)));
   for (const s of SIDES) {
-    const el = app.querySelector<HTMLElement>(`[data-repname="${s}"]`);
-    if (el) el.outerHTML = repCell(m, s);
+    app.querySelectorAll<HTMLElement>(`[data-repname="${s}"]`).forEach((el) => {
+      el.outerHTML = repCell(m, s);
+    });
   }
   const sub = app.querySelector<HTMLElement>("#tmsub");
   if (sub) sub.textContent = subText(m);
   const score = app.querySelector<HTMLElement>("#tmscore");
   if (score) score.innerHTML = scoreboard(m);
+}
+
+function syncName(key: string, value: string, except?: HTMLElement): void {
+  app.querySelectorAll<HTMLTextAreaElement>(`[data-pname="${CSS.escape(key)}"]`).forEach((el) => {
+    if (el !== except && el.value !== value) el.value = value;
+    if (el.parentElement) el.parentElement.dataset.v = value || el.placeholder;
+  });
 }
 
 app.addEventListener("input", (e) => {
@@ -280,7 +300,7 @@ app.addEventListener("input", (e) => {
     if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, "");
     const [s, i] = t.dataset.pname.split("-") as [Side, string];
     m.names[s][Number(i)] = normalizeTeamPlayerName(t.value);
-    if (t.parentElement) t.parentElement.dataset.v = t.value || t.placeholder;
+    syncName(t.dataset.pname, t.value, t);
     db.touch(m.id);
     refreshNames(m);
   }
@@ -293,9 +313,7 @@ app.addEventListener("change", (e) => {
   if (t.id === "tname" && t.value !== m.name) t.value = m.name;
   if (t.dataset.pname !== undefined) {
     const [s, i] = t.dataset.pname.split("-") as [Side, string];
-    const v = m.names[s][Number(i)] ?? "";
-    if (t.value !== v) t.value = v;
-    if (t.parentElement) t.parentElement.dataset.v = v || t.placeholder;
+    syncName(t.dataset.pname, m.names[s][Number(i)] ?? "");
   }
 });
 
@@ -306,7 +324,7 @@ app.addEventListener("keydown", (e) => {
   if (t.id === "tname") t.blur();
   if (t.dataset.pname !== undefined) {
     e.preventDefault();
-    const inputs = [...app.querySelectorAll<HTMLElement>("[data-pname]")];
+    const inputs = [...(t.closest("table") ?? app).querySelectorAll<HTMLElement>("[data-pname]")];
     const nx = inputs[inputs.indexOf(t) + 1];
     if (nx) nx.focus();
     else t.blur();

@@ -132,7 +132,8 @@ export function snapshotFocus(root: HTMLElement, keys: readonly string[]): Focus
 
 export function restoreFocus(root: HTMLElement, snap: FocusSnap | null): void {
   if (!snap) return;
-  const el = root.querySelector<HTMLElement>(snap.sel);
+  const all = [...root.querySelectorAll<HTMLElement>(snap.sel)];
+  const el = all.find((x) => x.getClientRects().length > 0) ?? all[0];
   if (!el) return;
   if (snap.value !== undefined && document.hasFocus() && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
     const changed = el.value !== snap.value;

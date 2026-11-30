@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { FEEDBACK_SCREENS, FEEDBACK_SCREEN_LABELS, validateFeedback } from "../src/shared/feedback";
+import { FEEDBACK_FORM_SCREENS, FEEDBACK_SCREENS, FEEDBACK_SCREEN_LABELS, validateFeedback } from "../src/shared/feedback";
 import { expandIPv6, rateLimitKey } from "../src/worker/ip";
 import { SLACK_BODY_CHUNK, SLACK_POST_MESSAGE_URL, buildSlackPayload, escapeSlackText, notifySlack, splitEscapedBody } from "../src/worker/slack";
 
@@ -21,6 +21,11 @@ describe("feedback validation", () => {
       ["団体戦試合入力画面", "団体戦の結果の入力画面"],
       ["その他", "その他"],
     ]);
+  });
+
+  it("offers every screen but the old TOP menu on the form", () => {
+    expect(FEEDBACK_FORM_SCREENS).not.toContain("メニュー画面");
+    expect(FEEDBACK_FORM_SCREENS.map((k) => FEEDBACK_SCREEN_LABELS[k])).not.toContain("TOP画面");
   });
 
   it.each(FEEDBACK_SCREENS)("accepts the screen %s", (screen) => {

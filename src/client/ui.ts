@@ -1,5 +1,5 @@
 import { type Mark, type WinKind, isWinMark } from "./domain";
-import { LEAGUE_PATH, TEAM_PATH } from "./route";
+import { LEAGUE_PATH, PLAYERS_PATH, TEAM_PATH } from "./route";
 
 export const LOCAL_NOTE = "試合の結果は、いま使っているスマホ（ブラウザ）の中にだけ保存されます。ほかの人のスマホとは共有されません。";
 export const NO_STORAGE_NOTE =
@@ -26,10 +26,11 @@ export const mark = (v: Mark | "" | null): string => (isWinMark(v) ? ring(v) : v
 const MODES = [
   { key: "league", href: LEAGUE_PATH, label: "個人総当たり戦" },
   { key: "team", href: TEAM_PATH, label: "団体戦" },
+  { key: "players", href: PLAYERS_PATH, label: "選手登録" },
 ] as const;
 
 export const modeTabs = (current: (typeof MODES)[number]["key"]): string =>
-  `<nav class="modes" aria-label="試合の形式">${MODES.map((m) =>
+  `<nav class="modes" aria-label="画面の切り替え">${MODES.map((m) =>
     `<a href="${m.href}"${m.key === current ? ` class="on" aria-current="page"` : ""}>${m.label}</a>`,
   ).join("")}</nav>`;
 

@@ -4,11 +4,11 @@ import {
   type Result,
   type Side,
   type WinKind,
-  PLAYER_NAME_MAX,
   WIN_LABEL,
   jstDate,
   letter,
   normalizeMatchName,
+  normalizePlayerName,
   sidePointsText,
 } from "./domain";
 
@@ -145,7 +145,7 @@ export function teamResultText(m: TeamMatch): string {
 }
 
 export function normalizeTeamPlayerName(value: string): string {
-  return value.replace(/[\r\n]+/g, "").trim().slice(0, PLAYER_NAME_MAX);
+  return normalizePlayerName(value);
 }
 
 export function createTeamMatch(opts: { id: string; size: number; name: string; now: Date }): TeamMatch {

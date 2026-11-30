@@ -45,7 +45,7 @@ if (production && !env) {
 }
 
 await build({
-  entryPoints: { feedback: "src/client/feedback.ts", league: "src/client/league.ts", team: "src/client/team.ts" },
+  entryPoints: { feedback: "src/client/feedback.ts", league: "src/client/league.ts", players: "src/client/players.ts", team: "src/client/team.ts" },
   bundle: true,
   format: "esm",
   target: "es2022",

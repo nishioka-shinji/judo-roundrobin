@@ -29,6 +29,9 @@ import { STORAGE_KEY, parseState } from "./storage";
 import { Persist } from "./persist";
 import { feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
+import { attachSuggest, comboAttrs } from "./player-suggest";
+import { suggestNames } from "./players-domain";
+import { PLAYERS_STORAGE_KEY, rosterCache } from "./players-storage";
 import {
   $,
   LOCAL_NOTE,
@@ -65,6 +68,29 @@ const db = new Persist<Match>({
 
 const app = $("app");
 const pmodal = $("pmodal");
+
+const roster = rosterCache(store);
+
+const sg = attachSuggest(app, {
+  match: (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.dataset.name !== undefined,
+  key: (el) => `name-${el.dataset.name}`,
+  candidates: (el, query) => {
+    const m = cur();
+    if (!m) return [];
+    const i = Number(el.dataset.name);
+    return suggestNames(roster.names(), query, m.names.filter((_, k) => k !== i));
+  },
+});
+
+addEventListener("storage", (e) => {
+  if (e.storageArea !== store || (e.key !== null && e.key !== PLAYERS_STORAGE_KEY)) return;
+  roster.invalidate();
+  sg.refresh();
+});
+
+addEventListener("pageshow", (e) => {
+  if (e.persisted) roster.invalidate();
+});
 
 const ui = {
   n: 4,
@@ -144,20 +170,20 @@ const vMatch = (id: string): string => {
         })
         .join("");
       const s = st[r]!;
-      return `<tr><th><input type="text" data-name="${r}" value="${esc(m.names[r])}" placeholder="${letter(r)}" aria-label="${r + 1}人目の選手名" maxlength="${PLAYER_NAME_MAX}"></th>${cells}
+      return `<tr><th><input type="text" data-name="${r}" value="${esc(m.names[r])}" placeholder="${letter(r)}" aria-label="${r + 1}人目の選手名" maxlength="${PLAYER_NAME_MAX}" ${comboAttrs}></th>${cells}
   <td class="sum">${s.w}</td><td class="sum">${s.l}</td><td class="sum">${s.d}</td><td class="sum rank">${s.rank}</td></tr>`;
     })
     .join("");
   const action =
     played < total(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入力し、準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
+      ? `${played ? "" : `<p class="note mt14">下の表の枠で囲んだ欄を押すと、選手名を入力したり、登録した選手から選んだりできます。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
       : `<p class="note mt14 done">全試合の入力が終わりました。</p><button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
   return `<p class="back"><a href="#top" class="link">← 個人総当たり戦</a></p>
   <h1 class="m0"><input type="text" class="title" id="tname" value="${esc(m.name)}" placeholder="${esc(defaultMatchName(now))}" aria-label="試合名（押して編集）" maxlength="${MATCH_NAME_MAX}"></h1>
   <div class="row"><span class="sub">${esc(m.date)} ・ ${m.names.length}人 ・ ${progressLabel(m)}</span></div>
   <p class="note warn mt6">${LOCAL_NOTE}</p>
   ${action}
-  <div class="scroll"><table class="rr"><thead><tr><th class="tl">選手名（押して編集）</th>${head}<th>勝</th><th>負</th><th>分</th><th>順位</th></tr></thead><tbody>${body}</tbody></table></div>
+  <div class="scroll"><table class="rr${played ? "" : " prep"}"><thead><tr><th class="tl">選手名（押して編集）</th>${head}<th>勝</th><th>負</th><th>分</th><th>順位</th></tr></thead><tbody>${body}</tbody></table></div>
   <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <h2>試合一覧</h2>
   <ol class="bl">${boutListHtml(m)}</ol>
@@ -188,6 +214,7 @@ const render = (): void => {
     location.replace(fbUrl);
     return;
   }
+  sg.close();
   const h = location.hash.slice(1) || "top";
   const html = db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
   app.innerHTML = (store ? "" : `<p class="note warn mx-top">${NO_STORAGE_NOTE}</p>`) + html;
@@ -353,8 +380,10 @@ function refreshUi(): void {
     }
   }
   const snap = snapshotFocus(app, FOCUS_KEYS);
+  const ss = sg.hold();
   render();
   restoreFocus(app, snap);
+  sg.restore(ss);
 }
 
 render();

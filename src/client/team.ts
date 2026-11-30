@@ -36,6 +36,9 @@ import { TEAM_STORAGE_KEY, parseTeamState } from "./team-storage";
 import { Persist } from "./persist";
 import { feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
+import { attachSuggest, comboAttrs } from "./player-suggest";
+import { suggestNames } from "./players-domain";
+import { PLAYERS_STORAGE_KEY, rosterCache } from "./players-storage";
 import {
   $,
   LOCAL_NOTE,
@@ -72,6 +75,30 @@ const db = new Persist<TeamMatch>({
 
 const app = $("app");
 const pmodal = $("pmodal");
+
+const roster = rosterCache(store);
+
+const sg = attachSuggest(app, {
+  match: (el): el is HTMLTextAreaElement => el instanceof HTMLTextAreaElement && el.dataset.pname !== undefined,
+  key: (el) => `pname-${el.dataset.pname}`,
+  candidates: (el, query) => {
+    const m = cur();
+    if (!m) return [];
+    const [s, i] = el.dataset.pname!.split("-") as [Side, string];
+    const used = SIDES.flatMap((x) => m.names[x].filter((_, k) => !(x === s && k === Number(i))));
+    return suggestNames(roster.names(), query, used);
+  },
+});
+
+addEventListener("storage", (e) => {
+  if (e.storageArea !== store || (e.key !== null && e.key !== PLAYERS_STORAGE_KEY)) return;
+  roster.invalidate();
+  sg.refresh();
+});
+
+addEventListener("pageshow", (e) => {
+  if (e.persisted) roster.invalidate();
+});
 
 const ui = {
   size: DEFAULT_TEAM_SIZE as TeamSize,
@@ -136,7 +163,7 @@ const teamHead = (s: Side): string => `<th rowspan="2" class="tn s${s}" scope="r
 const winCell = (m: TeamMatch, s: Side): string => `<td rowspan="2" class="sum win s${s}">${teamWins(m)[s]}</td>`;
 
 const nameCell = (m: TeamMatch, s: Side, no: number): string =>
-  `<td class="pl n${s}"><div class="gw" data-v="${esc(teamPlayerName(m, s, no - 1))}"><textarea data-pname="${s}-${no - 1}" rows="1" cols="1" placeholder="${defaultPlayerName(m.size, s, no - 1)}" aria-label="${esc(`${teamName(s)} ${boutLabel(m, no)} の選手名`)}" maxlength="${PLAYER_NAME_MAX}">${esc(m.names[s][no - 1])}</textarea></div></td>`;
+  `<td class="pl n${s}"><div class="gw" data-v="${esc(teamPlayerName(m, s, no - 1))}"><textarea data-pname="${s}-${no - 1}" rows="1" cols="1" placeholder="${defaultPlayerName(m.size, s, no - 1)}" aria-label="${esc(`${teamName(s)} ${boutLabel(m, no)} の選手名`)}" maxlength="${PLAYER_NAME_MAX}" ${comboAttrs}>${esc(m.names[s][no - 1])}</textarea></div></td>`;
 
 const verticalTable = (m: TeamMatch): string => {
   const rep = needsRep(m);
@@ -146,7 +173,7 @@ const verticalTable = (m: TeamMatch): string => {
     .join("");
   const repRow = `<tr class="rpr"><th class="ps" scope="row">${REP_LABEL}</th>${repCell(m, "A")}${markCell(m, repNo(m), "A", rep)}${markCell(m, repNo(m), "B", rep)}${repCell(m, "B")}</tr>`;
   const winRow = `<tr class="wr"><th class="ps" scope="row">勝数</th><td></td><td class="sum win sA">${w.A}</td><td class="sum win sB">${w.B}</td><td></td></tr>`;
-  return `<table class="rr tv"><colgroup><col class="cps"><col><col class="cmk"><col class="cmk"><col></colgroup><thead><tr><th class="tl"></th><th colspan="2" class="sA">${teamName("A")}</th><th colspan="2" class="sB">${teamName("B")}</th></tr></thead><tbody>${rows}${repRow}${winRow}</tbody></table>`;
+  return `<table class="rr tv${teamPlayed(m) ? "" : " prep"}"><colgroup><col class="cps"><col><col class="cmk"><col class="cmk"><col></colgroup><thead><tr><th class="tl"></th><th colspan="2" class="sA">${teamName("A")}</th><th colspan="2" class="sB">${teamName("B")}</th></tr></thead><tbody>${rows}${repRow}${winRow}</tbody></table>`;
 };
 
 const nameRow = (m: TeamMatch, s: Side): string => {
@@ -183,7 +210,7 @@ const vMatch = (id: string): string => {
   const head = [...mainNos(m), repNo(m)].map((no) => `<th class="pc">${boutLabel(m, no)}</th>`).join("");
   const action =
     played < teamTotal(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入力し、準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
+      ? `${played ? "" : `<p class="note mt14">下の表の枠で囲んだ欄を押すと、選手名を入力したり、登録した選手から選んだりできます。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
           !played ? "試合開始" : nx === repNo(m) ? `${REP_LABEL}を入力する` : `${boutLabel(m, nx!)}から再開`
         }</button>`
       : `<button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
@@ -194,7 +221,7 @@ const vMatch = (id: string): string => {
   <div id="tmscore">${scoreboard(m)}</div>
   ${action}
   <div class="scroll tvw">${verticalTable(m)}</div>
-  <div class="scroll tmw"><table class="rr tm n${m.size}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
+  <div class="scroll tmw"><table class="rr tm n${m.size}${played ? "" : " prep"}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
   <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;
 };
@@ -258,6 +285,7 @@ const render = (): void => {
     location.replace(fbUrl);
     return;
   }
+  sg.close();
   const h = location.hash.slice(1) || "top";
   const html = db.broken ? vBroken() : h.startsWith("match-") ? vMatch(h.slice(6)) : vTop();
   app.innerHTML = (store ? "" : `<p class="note warn mx-top">${NO_STORAGE_NOTE}</p>`) + html;
@@ -428,8 +456,10 @@ function refreshUi(): void {
     }
   }
   const snap = snapshotFocus(app, FOCUS_KEYS);
+  const ss = sg.hold();
   render();
   restoreFocus(app, snap);
+  sg.restore(ss);
 }
 
 render();

@@ -11,6 +11,7 @@ node_modules/
 *.tfvars
 !*.tfvars.example
 crash.log
+public/feedback.js
 public/top.js
 public/league.js
 public/team.js

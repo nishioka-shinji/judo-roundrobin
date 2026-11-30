@@ -8,6 +8,7 @@ export const FEEDBACK_SCREENS = [
   "団体戦試合入力画面",
   "その他",
 ] as const;
+export const FEEDBACK_FORM_SCREENS = FEEDBACK_SCREENS.filter((s) => s !== "メニュー画面");
 export type FeedbackScreen = (typeof FEEDBACK_SCREENS)[number] | "";
 export const FEEDBACK_SCREEN_LABELS: Record<(typeof FEEDBACK_SCREENS)[number], string> = {
   メニュー画面: "TOP画面",

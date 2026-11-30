@@ -176,14 +176,14 @@ const vMatch = (id: string): string => {
     .join("");
   const action =
     played < total(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入力するか、登録した選手から選んでください。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
+      ? `${played ? "" : `<p class="note mt14">下の表の枠で囲んだ欄を押すと、選手名を入力したり、登録した選手から選んだりできます。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${played ? `第${nextUnplayed(m, 0)}試合から再開` : "試合開始"}</button>`
       : `<p class="note mt14 done">全試合の入力が終わりました。</p><button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
   return `<p class="back"><a href="#top" class="link">← 個人総当たり戦</a></p>
   <h1 class="m0"><input type="text" class="title" id="tname" value="${esc(m.name)}" placeholder="${esc(defaultMatchName(now))}" aria-label="試合名（押して編集）" maxlength="${MATCH_NAME_MAX}"></h1>
   <div class="row"><span class="sub">${esc(m.date)} ・ ${m.names.length}人 ・ ${progressLabel(m)}</span></div>
   <p class="note warn mt6">${LOCAL_NOTE}</p>
   ${action}
-  <div class="scroll"><table class="rr"><thead><tr><th class="tl">選手名（押して編集）</th>${head}<th>勝</th><th>負</th><th>分</th><th>順位</th></tr></thead><tbody>${body}</tbody></table></div>
+  <div class="scroll"><table class="rr${played ? "" : " prep"}"><thead><tr><th class="tl">選手名（押して編集）</th>${head}<th>勝</th><th>負</th><th>分</th><th>順位</th></tr></thead><tbody>${body}</tbody></table></div>
   <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <h2>試合一覧</h2>
   <ol class="bl">${boutListHtml(m)}</ol>

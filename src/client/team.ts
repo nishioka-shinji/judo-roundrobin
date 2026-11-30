@@ -173,7 +173,7 @@ const verticalTable = (m: TeamMatch): string => {
     .join("");
   const repRow = `<tr class="rpr"><th class="ps" scope="row">${REP_LABEL}</th>${repCell(m, "A")}${markCell(m, repNo(m), "A", rep)}${markCell(m, repNo(m), "B", rep)}${repCell(m, "B")}</tr>`;
   const winRow = `<tr class="wr"><th class="ps" scope="row">勝数</th><td></td><td class="sum win sA">${w.A}</td><td class="sum win sB">${w.B}</td><td></td></tr>`;
-  return `<table class="rr tv"><colgroup><col class="cps"><col><col class="cmk"><col class="cmk"><col></colgroup><thead><tr><th class="tl"></th><th colspan="2" class="sA">${teamName("A")}</th><th colspan="2" class="sB">${teamName("B")}</th></tr></thead><tbody>${rows}${repRow}${winRow}</tbody></table>`;
+  return `<table class="rr tv${teamPlayed(m) ? "" : " prep"}"><colgroup><col class="cps"><col><col class="cmk"><col class="cmk"><col></colgroup><thead><tr><th class="tl"></th><th colspan="2" class="sA">${teamName("A")}</th><th colspan="2" class="sB">${teamName("B")}</th></tr></thead><tbody>${rows}${repRow}${winRow}</tbody></table>`;
 };
 
 const nameRow = (m: TeamMatch, s: Side): string => {
@@ -210,7 +210,7 @@ const vMatch = (id: string): string => {
   const head = [...mainNos(m), repNo(m)].map((no) => `<th class="pc">${boutLabel(m, no)}</th>`).join("");
   const action =
     played < teamTotal(m)
-      ? `${played ? "" : `<p class="note mt14">選手名を入力するか、登録した選手から選んでください。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
+      ? `${played ? "" : `<p class="note mt14">下の表の枠で囲んだ欄を押すと、選手名を入力したり、登録した選手から選んだりできます。準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
           !played ? "試合開始" : nx === repNo(m) ? `${REP_LABEL}を入力する` : `${boutLabel(m, nx!)}から再開`
         }</button>`
       : `<button type="button" class="btn start" data-act="copy">結果をコピー</button><p class="note mt6">コピーした結果は、LINE などに貼り付けて共有してください。</p>`;
@@ -221,7 +221,7 @@ const vMatch = (id: string): string => {
   <div id="tmscore">${scoreboard(m)}</div>
   ${action}
   <div class="scroll tvw">${verticalTable(m)}</div>
-  <div class="scroll tmw"><table class="rr tm n${m.size}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
+  <div class="scroll tmw"><table class="rr tm n${m.size}${played ? "" : " prep"}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
   <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;
 };

@@ -1,4 +1,5 @@
 import { type Mark, type WinKind, isWinMark } from "./domain";
+import { LEAGUE_PATH, TEAM_PATH } from "./route";
 
 export const LOCAL_NOTE = "試合の結果は、いま使っているスマホ（ブラウザ）の中にだけ保存されます。ほかの人のスマホとは共有されません。";
 export const NO_STORAGE_NOTE =
@@ -21,6 +22,16 @@ export const tri = (): string =>
 export const cross = (): string =>
   `<svg class="mk" viewBox="0 0 28 28" aria-hidden="true"><path d="M6 6 L22 22 M22 6 L6 22" stroke="var(--sub)" stroke-width="3" stroke-linecap="round"/></svg>`;
 export const mark = (v: Mark | "" | null): string => (isWinMark(v) ? ring(v) : v === "t" ? tri() : v === "x" ? cross() : "");
+
+const MODES = [
+  { key: "league", href: LEAGUE_PATH, label: "個人総当たり戦" },
+  { key: "team", href: TEAM_PATH, label: "団体戦" },
+] as const;
+
+export const modeTabs = (current: (typeof MODES)[number]["key"]): string =>
+  `<nav class="modes" aria-label="試合の形式">${MODES.map((m) =>
+    `<a href="${m.href}"${m.key === current ? ` class="on" aria-current="page"` : ""}>${m.label}</a>`,
+  ).join("")}</nav>`;
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 

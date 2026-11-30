@@ -198,3 +198,10 @@ table.rr.tm{width:100%;min-width:max-content}
 .menu-item .mt{font-size:22px;font-weight:900;line-height:1.2}
 .menu-item .md{font-size:14px;font-weight:500;line-height:1.5;opacity:.9}
 .btn.menu-item:hover{background:var(--indk)}
+.modes{display:inline-grid;grid-template-columns:1fr 1fr;margin:0 0 16px;border:1.5px solid var(--ind);border-radius:10px;overflow:hidden;background:var(--bg)}
+.modes>*{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font-weight:700;font-size:15px;color:var(--ind);text-decoration:none;white-space:nowrap}
+.modes>*+*{border-left:1.5px solid var(--ind)}
+.modes .on{background:var(--ind);color:#fff}
+.modes a:not(.on):hover{background:color-mix(in srgb,var(--ind) 8%,transparent)}
+.modes a:focus-visible{outline-offset:-4px}
+@media(max-width:600px){.modes{display:grid}.modes>*{padding:0 8px}}

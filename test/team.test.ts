@@ -10,7 +10,8 @@ import {
   boutPlayers,
   createTeamMatch,
   needsRep,
-  normalizeTeamName,
+  normalizeTeamPlayerName,
+  teamName,
   outcomeText,
   repNo,
   teamCellMark,
@@ -40,7 +41,8 @@ describe("team match creation", () => {
 
   it("gives red A.. and white the following letters", () => {
     const m = team(5);
-    expect(m.teams).toEqual({ A: "赤", B: "白" });
+    expect(Object.keys(m)).not.toContain("teams");
+    expect([teamName("A"), teamName("B")]).toEqual(["赤", "白"]);
     expect(m.names.A).toEqual(["A", "B", "C", "D", "E"]);
     expect(m.names.B).toEqual(["F", "G", "H", "I", "J"]);
     expect(team(7).names.B.at(-1)).toBe("N");
@@ -55,7 +57,8 @@ describe("team match creation", () => {
   it("normalizes names", () => {
     expect(team(5).name).toBe("11月 部内試合");
     expect(createTeamMatch({ id: "x", size: 3, name: " 錬成会 ", now: NOW }).name).toBe("錬成会");
-    expect(normalizeTeamName(` ${"あ".repeat(25)} `)).toBe("あ".repeat(20));
+    expect(normalizeTeamPlayerName(" 山田\r\nたろう\n ")).toBe("山田たろう");
+    expect(normalizeTeamPlayerName("じゅげむじゅげむごこうのすりきれかいじゃりすいぎょ")).toBe("じゅげむじゅげむごこうのすりきれかいじゃ");
   });
 
   it("labels bouts by position and the representative bout", () => {
@@ -67,7 +70,6 @@ describe("team match creation", () => {
     expect(boutPlayers(m, repNo(m))).toEqual(["赤の代表", "白の代表"]);
     m.rep = { A: 2 };
     m.names.A[2] = "山田";
-    m.teams.B = "";
     expect(boutPlayers(m, repNo(m))).toEqual(["山田", "白の代表"]);
   });
 });
@@ -156,7 +158,6 @@ describe("team result", () => {
   it("writes a result text with wins, outcome and each bout", () => {
     const m = team(3, { "1": "Ao", "2": "Bw", "3": "x", "4": "Ay" });
     m.name = "錬成会";
-    m.teams = { A: "東", B: "西" };
     m.sc["2"] = { A: { s: 1 }, B: { w: 1 } };
     m.rep = { A: 0 };
     expect(teamResultText(m)).toBe(
@@ -164,14 +165,14 @@ describe("team result", () => {
         "錬成会（2026-11-30）",
         "",
         "【結果】",
-        "東 1勝 − 西 1勝：代表戦で東の勝ち",
+        "赤 1勝 − 白 1勝：代表戦で赤の勝ち",
         "",
         "【試合結果】",
-        "先鋒 A（東） 対 D（西）：A の一本勝ち",
-        "中堅 B（東） 対 E（西）：E の技あり勝ち",
+        "先鋒 A（赤） 対 D（白）：A の一本勝ち",
+        "中堅 B（赤） 対 E（白）：E の技あり勝ち",
         "　（B: 指導1 ／ E: 技あり1）",
-        "大将 C（東） 対 F（西）：引き分け",
-        "代表戦 A（東） 対 西の代表（西）：A の有効勝ち",
+        "大将 C（赤） 対 F（白）：引き分け",
+        "代表戦 A（赤） 対 白の代表（白）：A の有効勝ち",
       ].join("\n"),
     );
   });
@@ -233,9 +234,7 @@ describe("team storage", () => {
     ["bad date", withMatch({ date: "yesterday" })],
     ["size 4", withMatch({ size: 4 })],
     ["size as string", withMatch({ size: "5" })],
-    ["teams missing", withMatch({ teams: undefined })],
-    ["long team name", withMatch({ teams: { A: "あ".repeat(21), B: "白" } })],
-    ["extra team", withMatch({ teams: { A: "赤", B: "白", C: "青" } })],
+    ["team names saved", withMatch({ teams: { A: "赤", B: "白" } })],
     ["names of wrong length", withMatch({ names: { A: ["A"], B: ["F", "G", "H", "I", "J"] } })],
     ["non-string player", withMatch({ names: { A: ["A", 1, "C", "D", "E"], B: ["F", "G", "H", "I", "J"] } })],
     ["long player name", withMatch({ names: { A: ["い".repeat(21), "B", "C", "D", "E"], B: ["F", "G", "H", "I", "J"] } })],
@@ -255,7 +254,6 @@ describe("team storage", () => {
     ["rep string", withMatch({ rep: { A: "0" } })],
     ["rep array", withMatch({ rep: [] })],
     ["extra names side", withMatch({ names: { A: ["A", "B", "C", "D", "E"], B: ["F", "G", "H", "I", "J"], C: ["K", "L", "M", "N", "O"] } })],
-    ["non-string team name", withMatch({ teams: { A: 1, B: "白" } })],
     ["draw in the representative bout", withMatch({ res: { "1": "Aw", "6": "x" } })],
   ])("rejects broken data: %s", (_, raw) => {
     expect(parseTeamState(raw)).toEqual({ status: "invalid" });
@@ -264,7 +262,6 @@ describe("team storage", () => {
   it("accepts the largest state the app can create and rejects one more match", () => {
     const matches = Array.from({ length: MAX_MATCHES }, (_, x) => {
       const m = createTeamMatch({ id: `m${x}`, size: 7, name: "あ".repeat(40), now: NOW });
-      m.teams = { A: "あ".repeat(20), B: "い".repeat(20) };
       m.names = { A: m.names.A.map(() => "う".repeat(20)), B: m.names.B.map(() => "え".repeat(20)) };
       for (let no = 1; no <= 8; no++) {
         m.res[String(no)] = "Bo";

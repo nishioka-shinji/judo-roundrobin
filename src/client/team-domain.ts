@@ -15,9 +15,8 @@ import {
 export const TEAM_SIZES = [3, 5, 7] as const;
 export type TeamSize = (typeof TEAM_SIZES)[number];
 export const DEFAULT_TEAM_SIZE: TeamSize = 5;
-export const TEAM_NAME_MAX = 20;
 export const SIDES: readonly Side[] = ["A", "B"];
-export const DEFAULT_TEAM_NAME: Record<Side, string> = { A: "赤", B: "白" };
+export const TEAM_NAME: Record<Side, string> = { A: "赤", B: "白" };
 export const REP_LABEL = "代表戦";
 export const POSITIONS: Record<TeamSize, readonly string[]> = {
   3: ["先鋒", "中堅", "大将"],
@@ -30,7 +29,6 @@ export interface TeamMatch {
   name: string;
   date: string;
   size: TeamSize;
-  teams: Record<Side, string>;
   names: Record<Side, string[]>;
   rep: Partial<Record<Side, number>>;
   res: Record<string, Result>;
@@ -53,7 +51,7 @@ export const boutKey = (no: number): string => String(no);
 
 export const boutLabel = (m: TeamMatch, no: number): string => (no === repNo(m) ? REP_LABEL : (POSITIONS[m.size][no - 1] ?? ""));
 
-export const teamName = (m: TeamMatch, s: Side): string => m.teams[s] || DEFAULT_TEAM_NAME[s];
+export const teamName = (s: Side): string => TEAM_NAME[s];
 
 export const defaultPlayerName = (size: number, s: Side, i: number): string => letter(s === "A" ? i : size + i);
 
@@ -61,7 +59,7 @@ export const teamPlayerName = (m: TeamMatch, s: Side, i: number): string => m.na
 
 export function repPlayerName(m: TeamMatch, s: Side): string {
   const i = m.rep[s];
-  return i === undefined ? `${teamName(m, s)}の代表` : teamPlayerName(m, s, i);
+  return i === undefined ? `${teamName(s)}の代表` : teamPlayerName(m, s, i);
 }
 
 export function boutPlayers(m: TeamMatch, no: number): [string, string] {
@@ -107,7 +105,7 @@ export function outcomeText(m: TeamMatch): string {
   const o = teamOutcome(m);
   if (o.kind === "progress") return `${mainPlayed(m)}/${m.size}試合済`;
   if (o.kind === "waitRep") return "引き分け（代表戦待ち）";
-  return `${o.byRep ? "代表戦で" : ""}${teamName(m, o.side)}の勝ち`;
+  return `${o.byRep ? "代表戦で" : ""}${teamName(o.side)}の勝ち`;
 }
 
 export const teamProgressLabel = (m: TeamMatch): string =>
@@ -135,24 +133,20 @@ export function boutResultText(m: TeamMatch, no: number): string {
 
 export function teamResultText(m: TeamMatch): string {
   const w = teamWins(m);
-  const head = `${teamName(m, "A")} ${w.A}勝 − ${teamName(m, "B")} ${w.B}勝：${outcomeText(m)}`;
+  const head = `${teamName("A")} ${w.A}勝 − ${teamName("B")} ${w.B}勝：${outcomeText(m)}`;
   const list = activeNos(m).map((no) => {
     const [a, b] = boutPlayers(m, no);
     const sc = m.sc[boutKey(no)];
     const pa = sidePointsText(sc?.A);
     const pb = sidePointsText(sc?.B);
     const pts = sc && (pa || pb) ? `\n　（${a}: ${pa || "なし"} ／ ${b}: ${pb || "なし"}）` : "";
-    return `${boutLabel(m, no)} ${a}（${teamName(m, "A")}） 対 ${b}（${teamName(m, "B")}）：${boutResultText(m, no)}${pts}`;
+    return `${boutLabel(m, no)} ${a}（${teamName("A")}） 対 ${b}（${teamName("B")}）：${boutResultText(m, no)}${pts}`;
   });
   return `${m.name}（${m.date}）\n\n【結果】\n${head}\n\n【試合結果】\n${list.join("\n")}`;
 }
 
-export function normalizeTeamName(value: string): string {
-  return value.trim().slice(0, TEAM_NAME_MAX);
-}
-
 export function normalizeTeamPlayerName(value: string): string {
-  return value.trim().slice(0, PLAYER_NAME_MAX);
+  return value.replace(/[\r\n]+/g, "").trim().slice(0, PLAYER_NAME_MAX);
 }
 
 export function createTeamMatch(opts: { id: string; size: number; name: string; now: Date }): TeamMatch {
@@ -163,7 +157,6 @@ export function createTeamMatch(opts: { id: string; size: number; name: string; 
     name: normalizeMatchName(opts.name, opts.now),
     date: jstDate(opts.now),
     size,
-    teams: { ...DEFAULT_TEAM_NAME },
     names: {
       A: Array.from({ length: size }, (_, i) => defaultPlayerName(size, "A", i)),
       B: Array.from({ length: size }, (_, i) => defaultPlayerName(size, "B", i)),

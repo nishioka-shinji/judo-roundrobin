@@ -1,6 +1,6 @@
 import { type BoutPoints, type Result, type Side, PLAYER_NAME_MAX } from "./domain";
 import { type LoadResult, boutPoints, fail, isRecord, matchHead, parseHist, parseResult, parseStateWith, str } from "./storage";
-import { type TeamMatch, SIDES, TEAM_NAME_MAX, isTeamSize } from "./team-domain";
+import { type TeamMatch, SIDES, isTeamSize } from "./team-domain";
 
 export const TEAM_STORAGE_KEY = "judo-team:v1";
 
@@ -24,7 +24,7 @@ function parseTeamMatch(v: unknown): TeamMatch {
   const { id, name, date } = matchHead(raw);
   if (!isTeamSize(raw.size)) fail();
   const size = raw.size as TeamMatch["size"];
-  const teams = sideRecord(raw.teams, (x) => str(x, TEAM_NAME_MAX));
+  if ("teams" in raw) fail();
   const names = sideRecord(raw.names, (x) => {
     if (!Array.isArray(x) || x.length !== size) fail();
     return (x as unknown[]).map((n) => str(n, PLAYER_NAME_MAX));
@@ -52,7 +52,7 @@ function parseTeamMatch(v: unknown): TeamMatch {
     for (const [k, p] of Object.entries(raw.sc as Record<string, unknown>)) sc[boutKeyFor(k, size)] = boutPoints(p);
   }
   const hist = parseHist(raw.hist, size + 1);
-  return { id, name, date, size, teams, names, rep, res, sc, hist };
+  return { id, name, date, size, names, rep, res, sc, hist };
 }
 
 export function parseTeamState(raw: string | null): LoadResult<TeamMatch> {

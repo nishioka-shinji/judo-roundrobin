@@ -67,10 +67,12 @@ describe("team match creation", () => {
     expect(boutLabel(m, 5)).toBe("大将");
     expect(boutLabel(m, repNo(m))).toBe("代表戦");
     expect(boutPlayers(m, 2)).toEqual(["B", "G"]);
-    expect(boutPlayers(m, repNo(m))).toEqual(["赤の代表", "白の代表"]);
+    expect(boutPlayers(m, repNo(m))).toEqual(["A", "F"]);
     m.rep = { A: 2 };
     m.names.A[2] = "山田";
-    expect(boutPlayers(m, repNo(m))).toEqual(["山田", "白の代表"]);
+    expect(boutPlayers(m, repNo(m))).toEqual(["山田", "F"]);
+    m.rep = { B: 4 };
+    expect(boutPlayers(m, repNo(m))).toEqual(["A", "J"]);
   });
 });
 
@@ -172,7 +174,7 @@ describe("team result", () => {
         "中堅 B（赤） 対 E（白）：E の技あり勝ち",
         "　（B: 指導1 ／ E: 技あり1）",
         "大将 C（赤） 対 F（白）：引き分け",
-        "代表戦 A（赤） 対 白の代表（白）：A の有効勝ち",
+        "代表戦 A（赤） 対 D（白）：A の有効勝ち",
       ].join("\n"),
     );
   });

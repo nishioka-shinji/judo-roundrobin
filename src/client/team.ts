@@ -18,7 +18,9 @@ import {
   needsRep,
   normalizeTeamPlayerName,
   outcomeText,
+  repIndex,
   repNo,
+  repPlayerName,
   teamCellMark,
   teamName,
   teamNextUnplayed,
@@ -124,8 +126,7 @@ const markCell = (m: TeamMatch, no: number, s: Side, active: boolean): string =>
 };
 
 const repCell = (m: TeamMatch, s: Side): string => {
-  const i = m.rep[s];
-  const shown = needsRep(m) ? (i === undefined ? "未定" : teamPlayerName(m, s, i)) : "−";
+  const shown = needsRep(m) ? repPlayerName(m, s) : "−";
   return `<td class="pl rp" data-repname="${s}"><span class="rpn">${esc(shown)}</span></td>`;
 };
 
@@ -206,9 +207,9 @@ const fb = createFeedback({ app, home: "団体戦", screens: ["試合入力画�
 
 const repSelect = (m: TeamMatch, s: Side): string => {
   const opts = m.names[s]
-    .map((_, i) => `<option value="${i}"${m.rep[s] === i ? " selected" : ""}>${esc(`${POSITIONS[m.size][i]} ${teamPlayerName(m, s, i)}`)}</option>`)
+    .map((_, i) => `<option value="${i}"${repIndex(m, s) === i ? " selected" : ""}>${esc(`${POSITIONS[m.size][i]} ${teamPlayerName(m, s, i)}`)}</option>`)
     .join("");
-  return `<label class="s${s}">${esc(teamName(s))}の代表<select data-rep="${s}"><option value="">選ばない</option>${opts}</select></label>`;
+  return `<label class="s${s}">${esc(teamName(s))}の代表<select data-rep="${s}">${opts}</select></label>`;
 };
 
 const bi = createBoutInput<TeamMatch>({
@@ -231,7 +232,7 @@ const bi = createBoutInput<TeamMatch>({
     const w = teamWins(m);
     return `${w.A}勝${w.B}敗の同数です。${REP_LABEL}を入力する`;
   },
-  goNoteHtml: (m, _no, nx) => (nx === repNo(m) ? `<p class="note mt0 ctr">勝ち数に差がつけば「入力を終える」になります。</p>` : ""),
+  goNoteHtml: (m, no, nx) => (nx === repNo(m) && no !== repNo(m) ? `<p class="note mt0 ctr">勝ち数に差がつけば「入力を終える」になります。</p>` : ""),
   next: teamNextUnplayed,
   resultText: teamResultText,
   doneNote: (m) => `${outcomeText(m)}。勝ち数は試合表で確認できます。`,
@@ -239,14 +240,15 @@ const bi = createBoutInput<TeamMatch>({
   render: () => render(),
   extraHtml: (m, no) =>
     no === repNo(m)
-      ? `<p class="sh">代表戦に出る選手（選ばなくても入力できます）</p><div class="side repsel">${SIDES.map((s) => repSelect(m, s)).join("")}</div>`
+      ? `<p class="sh">代表戦に出る選手</p><div class="side repsel">${SIDES.map((s) => repSelect(m, s)).join("")}</div>`
       : "",
   allowDraw: (m, no) => no !== repNo(m),
   extraChange: (m, _no, el) => {
     const s = el.dataset.rep as Side | undefined;
     if (!s || !(el instanceof HTMLSelectElement)) return false;
-    if (el.value === "") delete m.rep[s];
-    else m.rep[s] = Number(el.value);
+    const i = Number(el.value);
+    if (!Number.isInteger(i) || i < 0 || i >= m.size) return false;
+    m.rep[s] = i;
     return true;
   },
 });

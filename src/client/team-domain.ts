@@ -57,10 +57,9 @@ export const defaultPlayerName = (size: number, s: Side, i: number): string => l
 
 export const teamPlayerName = (m: TeamMatch, s: Side, i: number): string => m.names[s][i] || defaultPlayerName(m.size, s, i);
 
-export function repPlayerName(m: TeamMatch, s: Side): string {
-  const i = m.rep[s];
-  return i === undefined ? `${teamName(s)}の代表` : teamPlayerName(m, s, i);
-}
+export const repIndex = (m: TeamMatch, s: Side): number => m.rep[s] ?? 0;
+
+export const repPlayerName = (m: TeamMatch, s: Side): string => teamPlayerName(m, s, repIndex(m, s));
 
 export function boutPlayers(m: TeamMatch, no: number): [string, string] {
   if (no === repNo(m)) return [repPlayerName(m, "A"), repPlayerName(m, "B")];

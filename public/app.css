@@ -141,3 +141,31 @@ table.rr{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 textarea.fbt{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
 .ts{margin-top:16px;min-height:65px}
 .btn.submit{width:100%;margin-top:20px;min-height:52px}
+.tm{width:max-content}
+.tm thead th{min-width:72px;height:36px}
+.tm thead th.tl{position:sticky;left:0;z-index:2;min-width:64px;text-align:center}
+.tm .pl{height:56px;padding:0 4px;min-width:72px}
+.tm .pl input{font:inherit;font-weight:700;font-size:16px;width:64px;min-height:40px;padding:0 4px;border:1.5px dashed transparent;border-radius:8px;background:transparent;color:var(--ink);text-align:center}
+.tm .pl input:hover,.tm th.tn input:hover{border-color:var(--line)}
+.tm .pl input:focus,.tm th.tn input:focus{border-style:solid;border-color:var(--ind);background:var(--bg);outline:none}
+.tm .rp{font-weight:700;font-size:15px;color:var(--sub)}
+.rr.tm tbody th.tn{position:sticky;left:0;z-index:1;padding:0 4px;background:var(--soft);text-align:center;width:64px}
+.tm th.tn input{font:inherit;font-weight:700;font-size:16px;width:56px;min-height:40px;padding:0 4px;border:1.5px dashed transparent;border-radius:8px;background:transparent;color:var(--sc);text-align:center}
+.tm th.tn .tl{display:block;font-size:11px;font-weight:700;color:var(--sc)}
+.tm .mc{height:48px}
+.rr.tm td.mc button,.rr.tm td.mc .cellv{min-height:48px;min-width:72px}
+.tm .mc.na .cellv{color:var(--sub);font-size:16px}
+.tm tr.kr th,.tm tr.kr td{height:28px;background:var(--soft);font-size:12px;font-weight:700;color:var(--sub)}
+.rr.tm tbody tr.kr th.kh{position:sticky;left:0;z-index:1;text-align:center;padding:0;font-size:11px;font-weight:500}
+.tm .win{font-weight:900;font-size:36px;line-height:1;color:var(--sc);min-width:56px}
+.tc{color:var(--sc)}
+.score{margin-top:14px;border:1.5px solid var(--line);border-radius:14px;background:var(--soft);padding:14px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.score .sc{display:flex;align-items:baseline;gap:14px;font-weight:900}
+.score .t{font-size:20px;overflow-wrap:anywhere}
+.score .n{font-size:40px;line-height:1}
+.score .d{font-size:20px;color:var(--sub)}
+.score .so{font-weight:700;text-align:center}
+.mt0{margin-top:0}
+.ctr{text-align:center}
+.repsel label{color:var(--sc);font-size:14px;margin:0}
+.repsel select{display:block;font:inherit;font-size:16px;font-weight:700;width:100%;min-height:44px;margin-top:4px;padding:0 8px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--sc) 45%,var(--line));background:var(--bg);color:var(--ink)}

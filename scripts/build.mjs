@@ -45,14 +45,14 @@ if (production && !env) {
 }
 
 await build({
-  entryPoints: ["src/client/main.ts"],
+  entryPoints: { app: "src/client/main.ts", team: "src/client/team.ts" },
   bundle: true,
   format: "esm",
   target: "es2022",
   minify: true,
   sourcemap: false,
   legalComments: "none",
-  outfile: "public/app.js",
+  outdir: "public",
   define: { __TURNSTILE_SITE_KEY__: JSON.stringify(siteKey) },
   logLevel: "info",
 });

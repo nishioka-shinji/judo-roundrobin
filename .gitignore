@@ -12,3 +12,4 @@ node_modules/
 !*.tfvars.example
 crash.log
 public/app.js
+public/team.js

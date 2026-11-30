@@ -4,14 +4,14 @@
 
 ## 構成
 
-- `public/`: 静的アセット（`index.html`、`app.css`、`robots.txt`、`_headers`、`.assetsignore`、`404.html`）。`public/app.js` はビルド成果物で git 管理しない
-- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ）は DOM に依存しない。画面は `main.ts`
+- `public/`: 静的アセット（`index.html`、`team.html`、`app.css`、`robots.txt`、`_headers`、`.assetsignore`、`404.html`）。`public/app.js` と `public/team.js` はビルド成果物で git 管理しない。`/team` は Workers Assets の既定の html_handling（`auto-trailing-slash`）で `team.html` を返す（`/team.html` と `/team/` は `/team` へリダイレクト）
+- `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ。団体戦と共有する）、`team-domain.ts`（団体戦のポジション・勝ち数・勝敗・代表戦・結果コピー文面・入力値の正規化）と `team-storage.ts`（団体戦のスキーマ検証）は DOM に依存しない。画面は個人総当たり戦が `main.ts`（`/`）、団体戦が `team.ts`（`/team`）。両方が使う DOM まわりは `ui.ts`（記号・トースト・確認ダイアログ・フォーカスの保存と復元）、`persist.ts`（localStorage への保存と別タブの変更の反映）、`bout-input.ts`（結果の入力画面 `#pmodal`）、`feedback-ui.ts`（フィードバックの画面と送信）
 - `src/shared/`: フロントと Worker の両方で使うもの。`feedback.ts`（フィードバック入力の検証）と `turnstile.ts`（Turnstile の action）
 - `src/worker/`: `POST /api/feedback` だけを持つ Worker。`/api/*` 以外は Worker を通らず静的アセットだけで返る（`run_worker_first = ["/api/*"]`、`not_found_handling = "404-page"`）
 - `migrations/`: D1 マイグレーション（`wrangler d1 migrations`）
 - `infra/cloudflare/`: Terraform（D1 データベースと Turnstile ウィジェット）。管理対象と管理対象外は `infra/cloudflare/README.md`
 - `.github/workflows/ci.yml`: PR と `main` への push で typecheck・test・build と Terraform の fmt・validate を確かめる
-- `scripts/`: `build.mjs`（フロントのビルド。`--production` で本番に必要な値がそろっているかを確かめる）、`put-secret.mjs`（Worker の secret を空や形式違いのまま入れないための設定スクリプト）
+- `scripts/`: `build.mjs`（フロントのビルド。`main.ts` を `public/app.js` に、`team.ts` を `public/team.js` にまとめる。`--production` で本番に必要な値がそろっているかを確かめる）、`put-secret.mjs`（Worker の secret を空や形式違いのまま入れないための設定スクリプト）
 - `wrangler.toml`: トップレベルが本番、`[env.dev]` がローカル開発・テスト用（Turnstile テストキー、国制限と Turnstile の action 確認の無効化フラグ、本番と別名の D1 `judo-roundrobin-feedback-dev`）
 
 ## 検証コマンド
@@ -239,9 +239,10 @@ Workers Builds の設定:
 
 ## 運用の注意
 
-- 試合データは端末（ブラウザ）の localStorage にだけ保存される。キーは `judo-roundrobin:v1`。別の端末や別のブラウザとは共有されず、ブラウザのデータを消すと消える。結果を残したいときは「結果をコピー」で LINE などに貼ってもらう
+- 試合データは端末（ブラウザ）の localStorage にだけ保存される。キーは個人総当たり戦が `judo-roundrobin:v1`、団体戦（`/team`）が `judo-team:v1` で、互いに混ざらない。別の端末や別のブラウザとは共有されず、ブラウザのデータを消すと消える。結果を残したいときは「結果をコピー」で LINE などに貼ってもらう
 - 同じブラウザで複数のタブを開いたときは、保存の直前に localStorage を読み直し、試合単位でマージしてから書く。別のタブの変更は `storage` イベントで画面に反映する。入力中の欄・フォーカス・開いている入力画面は保ち、日本語入力の変換中は変換が終わってから反映する
-- 保存できる試合は 500 件まで。上限では「試合作成」を押せなくなり、画面で知らせる。有効のポイントは 99、入力の履歴は新しい 1000 件までに抑える。どれも読み込み時の検証と同じ値
+- 保存できる試合は 500 件まで。上限では「試合作成」を押せなくなり、画面で知らせる。有効のポイントは 99、入力の履歴は新しい 1000 件までに抑える。どれも読み込み時の検証と同じ値。団体戦も同じ値で、キーごとに数える
+- 団体戦（`/team`）は 3対3・5対5・7対7。試合名の初期値は個人戦と同じ「x月 部内試合」。チーム名は「赤」「白」で固定（編集できず、保存データにも持たない）。TOP（`/`）からはリンクしていないので、URL を直接開く。勝ち数の多いチームの勝ちで、本戦がすべて入力済みで勝ち数が同じときだけ代表戦を入力できる。代表戦の出場選手は入力画面で各チームの選手から選び、既定は先鋒（保存データに `rep` がない側も先鋒として扱う）。試合表の記号の欄は、個人戦の表と同じく結果が入っている試合だけ押して編集でき、未入力の試合は「試合開始」「〜から再開」ボタンからの流れで入力する。試合表は、幅 601px 以上では横長（列がポジション）で枠の幅いっぱいに広がり、入りきらなければ横にスクロールする。600px 以下（app.css の `@media(max-width:600px)` と同じ境目）では、行がポジションの縦長の表（ポジション / 赤の選手名 / 赤の記号 / 白の記号 / 白の選手名、最後の行が勝数）に切り替わる。両方の表を描いて CSS で片方を隠し（`display:none` なのでタブ移動や読み上げに出ない）、同じ選手名の欄は入力するともう一方にも反映する。フォーカスの復元は見えている方の欄に戻す。代表戦の結果は、本戦の勝ち数が同じでなくなると勝敗に使わない（データは残る）。フィードバックの「どの画面について？」は D1 の `screen` の CHECK 制約があるため個人戦と同じ値を使い、団体戦の画面では「結果の入力画面」と「その他」だけを出す
 - 保存形式を変えるときはキーのバージョンを上げる。読み込み時にスキーマを検証し、壊れたデータなら「データを消して初めからやり直す」画面を出す
 - フィードバックの見方: Slack に通知される。過去分は D1 で見る
 

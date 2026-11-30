@@ -119,6 +119,7 @@ const markAria = (m: TeamMatch, no: number, s: Side): string => `${boutAria(m, n
 
 const markCell = (m: TeamMatch, no: number, s: Side, active: boolean): string => {
   if (!active) return `<td class="mc na"><div class="cellv">−</div></td>`;
+  if (!m.res[boutKey(no)]) return `<td class="mc"><div class="cellv"></div></td>`;
   return `<td class="mc"><button type="button" data-bout="${no}" data-side="${s}" aria-label="${esc(markAria(m, no, s))}">${mark(teamCellMark(m, no, s))}</button></td>`;
 };
 
@@ -166,7 +167,7 @@ const vMatch = (id: string): string => {
   const now = new Date();
   const played = teamPlayed(m);
   const nx = teamNextUnplayed(m, 0);
-  const head = [...mainNos(m), repNo(m)].map((no) => `<th>${boutLabel(m, no)}</th>`).join("");
+  const head = [...mainNos(m), repNo(m)].map((no) => `<th class="pc">${boutLabel(m, no)}</th>`).join("");
   const action =
     played < teamTotal(m)
       ? `${played ? "" : `<p class="note mt14">選手名を入力し、準備ができたら「試合開始」を押してください。</p>`}<button type="button" class="btn start${played ? "" : " tight"}" data-act="start">${
@@ -179,8 +180,8 @@ const vMatch = (id: string): string => {
   <p class="note warn mt6">${LOCAL_NOTE}</p>
   <div id="tmscore">${scoreboard(m)}</div>
   ${action}
-  <div class="scroll"><table class="rr tm"><thead><tr><th class="tl"></th>${head}<th>勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
-  <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>記号を押すと結果を編集できます。表は横にスクロールできます。</span></div>
+  <div class="scroll"><table class="rr tm n${m.size}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
+  <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;
 };
 
@@ -324,7 +325,8 @@ app.addEventListener("click", (e) => {
   }
   if (d.bout) {
     const m = cur();
-    if (m) bi.run(m, Number(d.bout));
+    const no = Number(d.bout);
+    if (m && m.res[boutKey(no)] && activeNos(m).includes(no)) bi.run(m, no);
     return;
   }
   if (fb.onClick(d)) return;

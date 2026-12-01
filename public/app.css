@@ -52,6 +52,8 @@ table.rr{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .empty{color:var(--sub);padding:24px 0}
 .note{font-size:13px;color:var(--sub);margin-top:28px}
 .warn{color:var(--red);font-weight:700}
+.fbn{padding-left:1.4em}
+.fbn li+li{margin-top:4px}
 .tred{color:var(--red)}
 .sub{color:var(--sub)}
 .done{font-weight:700;color:var(--ind)}

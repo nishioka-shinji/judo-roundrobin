@@ -58,12 +58,11 @@ export function createFeedback(o: FeedbackOptions) {
     .join("")}</div>
   <label for="fbbody">内容 <span class="tred">必須</span></label>
   <textarea id="fbbody" class="fbt" rows="6" maxlength="${FEEDBACK_BODY_MAX}">${esc(ui.fb.body)}</textarea>
-  <p class="note warn mt6">個人を特定できる情報は書かないでください（ご自身のものも含みます）。</p>
+  <ul class="note fbn mt6"><li class="warn">個人を特定できる情報は書かないでください（ご自身のものも含みます）。</li><li>試合の記録や登録した選手名は送信されません。送信されるのは、このフォームで選んだ画面と入力した内容だけです。内容は外部のデータベースに保存され、アプリを作っている人に届きます。</li></ul>
   ${SITE_KEY ? `<div id="ts" class="ts"></div>` : `<p id="fbclosed" class="note warn mt14">現在フィードバックを受け付けていません。</p>`}
   <p id="fberr" class="note warn mt4" role="alert" hidden></p>
   <button type="submit" class="btn submit" id="fbsend"${SITE_KEY ? "" : " disabled"}>送信する</button>
-  </form>
-  <p class="note">試合の記録や登録した選手名は送信されません。送信されるのは、このフォームで選んだ画面と入力した内容だけです。内容は外部のデータベースに保存され、運営者に通知されます。</p>`;
+  </form>`;
 
   function loadTurnstile(): Promise<TurnstileApi> {
     if (window.turnstile) return Promise.resolve(window.turnstile);

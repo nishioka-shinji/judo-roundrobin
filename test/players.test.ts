@@ -5,10 +5,13 @@ import {
   type Roster,
   MAX_ROSTER,
   addPlayer,
+  addPlayers,
+  addPlayersMessage,
   checkNewName,
   checkRename,
   movePlayer,
   renamePlayer,
+  splitNameLines,
   suggestNames,
 } from "../src/client/players-domain";
 import { PLAYERS_STORAGE_KEY, mergeRosters, parseRoster, readRosterNames, rosterCache, serializeRoster } from "../src/client/players-storage";
@@ -68,6 +71,113 @@ describe("roster names", () => {
     expect(movePlayer(r, "a", 1)).toBe(true);
     expect(ids(r)).toEqual(["c", "a", "b"]);
     expect(movePlayer(r, "zz", 1)).toBe(false);
+  });
+});
+
+describe("adding several players at once", () => {
+  const ider = () => {
+    let n = 0;
+    return () => `n${++n}`;
+  };
+  const full = (extra = 0) => roster(...Array.from({ length: MAX_ROSTER - extra }, (_, i) => p(`p${i}`, `選手${i}`)));
+
+  it("splits only on line breaks", () => {
+    expect(splitNameLines("a\r\nb\nc\rd")).toEqual(["a", "b", "c", "d"]);
+    expect(splitNameLines("山田 太郎、佐藤\t花子")).toEqual(["山田 太郎、佐藤\t花子"]);
+    expect(splitNameLines("")).toEqual([""]);
+  });
+
+  it("adds one player per line with the same normalization", () => {
+    const r = roster();
+    const res = addPlayers(r, "  山田 太郎 \r\n\n佐藤、花子\r鈴木\u200b一郎\n" + "あ".repeat(PLAYER_NAME_MAX + 3), ider());
+    expect(names(r)).toEqual(["山田 太郎", "佐藤、花子", "鈴木一郎", "あ".repeat(PLAYER_NAME_MAX)]);
+    expect(ids(r)).toEqual(["n1", "n2", "n3", "n4"]);
+    expect(res.added).toEqual(r.players);
+    expect(res).toMatchObject({ registered: [], repeated: [], overflow: [], truncated: ["n4"] });
+    expect(names(r).every((n) => n === normalizePlayerName(n))).toBe(true);
+  });
+
+  it("ignores empty lines and skips registered and repeated names", () => {
+    const r = roster(p("a", "山田"));
+    const res = addPlayers(r, "\n 山田 \n佐藤\n  \n\u200b\n佐藤 \n鈴木\n山田", ider());
+    expect(names(r)).toEqual(["山田", "佐藤", "鈴木"]);
+    expect(res.added.map((x) => x.name)).toEqual(["佐藤", "鈴木"]);
+    expect(res.registered).toEqual(["山田"]);
+    expect(res.repeated).toEqual(["佐藤", "山田"]);
+    expect(res.overflow).toEqual([]);
+  });
+
+  it("stops at the limit and returns the lines it could not add", () => {
+    const r = full(2);
+    const res = addPlayers(r, "A\n選手0\nB\n C \nA\n\nD\n C", ider());
+    expect(r.players).toHaveLength(MAX_ROSTER);
+    expect(res.added.map((x) => x.name)).toEqual(["A", "B"]);
+    expect(res.registered).toEqual(["選手0"]);
+    expect(res.repeated).toEqual(["A", "C"]);
+    expect(res.overflow).toEqual([" C ", "D"]);
+    const none = addPlayers(r, "E", ider());
+    expect(none).toEqual({ added: [], registered: [], repeated: [], overflow: ["E"], truncated: [] });
+    expect(r.players).toHaveLength(MAX_ROSTER);
+  });
+
+  it("counts a registered name given twice once as registered and then as repeated", () => {
+    const res = addPlayers(roster(p("a", "山田")), "山田\n 山田\n山田 ", ider());
+    expect(res.registered).toEqual(["山田"]);
+    expect(res.repeated).toEqual(["山田", "山田"]);
+    expect(addPlayersMessage(res)).toEqual({ text: "追加した選手はいません（1人は登録済み、2人は同じ名前が重なっていたためスキップしました）", ok: false });
+  });
+
+  it("reports names cut to the length limit", () => {
+    const long = "あ".repeat(PLAYER_NAME_MAX + 1);
+    const exact = "い".repeat(PLAYER_NAME_MAX);
+    const r = roster(p("a", "山田"));
+    const res = addPlayers(r, `${long}\n ${exact} \n山田\u200b\n${"う".repeat(PLAYER_NAME_MAX)}\u200b`, ider());
+    expect(res.added.map((x) => x.name)).toEqual(["あ".repeat(PLAYER_NAME_MAX), exact, "う".repeat(PLAYER_NAME_MAX)]);
+    expect(res.truncated).toEqual(["n1"]);
+    expect(addPlayersMessage(res)).toEqual({
+      text: `3人追加しました（1人は${PLAYER_NAME_MAX}文字を超えたため切りました。1人は登録済みのためスキップしました）`,
+      ok: true,
+    });
+    expect(addPlayersMessage(addPlayers(roster(), long, ider()))).toEqual({
+      text: `「${"あ".repeat(PLAYER_NAME_MAX)}」を追加しました（1人は${PLAYER_NAME_MAX}文字を超えたため切りました）`,
+      ok: true,
+    });
+  });
+
+  it("describes the result", () => {
+    const run = (r: Roster, text: string) => addPlayersMessage(addPlayers(r, text, ider()));
+    expect(run(roster(), "山田")).toEqual({ text: "「山田」を追加しました", ok: true });
+    expect(run(roster(), "山田\n佐藤\n鈴木")).toEqual({ text: "3人追加しました", ok: true });
+    expect(run(roster(p("a", "山田"), p("b", "佐藤")), "山田\n佐藤\nA\nB\nC")).toEqual({
+      text: "3人追加しました（2人は登録済みのためスキップしました）",
+      ok: true,
+    });
+    expect(run(roster(p("a", "山田")), "山田\nA\nA")).toEqual({
+      text: "「A」を追加しました（1人は登録済み、1人は同じ名前が重なっていたためスキップしました）",
+      ok: true,
+    });
+    expect(run(roster(p("a", "山田")), "山田")).toEqual({ text: "「山田」はもう登録されています", ok: false });
+    expect(run(roster(p("a", "山田"), p("b", "佐藤")), "山田\n佐藤")).toEqual({
+      text: "追加した選手はいません（2人は登録済みのためスキップしました）",
+      ok: false,
+    });
+    expect(run(roster(), " \n\n")).toEqual({ text: "名前を入力してください", ok: false });
+    expect(run(full(3), "A\nB\nC\nD\nE\nF\nG\nH")).toEqual({
+      text: `3人追加しました。上限の${MAX_ROSTER}人に達したため、5人は追加できませんでした。追加できなかった名前は欄に残しています`,
+      ok: false,
+    });
+    expect(run(full(), "選手0\nA\n選手1\nB\nA")).toEqual({
+      text: `追加した選手はいません（2人は登録済み、1人は同じ名前が重なっていたためスキップしました）。上限の${MAX_ROSTER}人に達したため、2人は追加できませんでした。追加できなかった名前は欄に残しています`,
+      ok: false,
+    });
+    expect(run(full(), "選手0\nA")).toEqual({
+      text: `追加した選手はいません（1人は登録済みのためスキップしました）。上限の${MAX_ROSTER}人に達したため、1人は追加できませんでした。追加できなかった名前は欄に残しています`,
+      ok: false,
+    });
+    expect(run(full(), "A\nB")).toEqual({
+      text: `上限の${MAX_ROSTER}人に達したため、2人は追加できませんでした。追加できなかった名前は欄に残しています`,
+      ok: false,
+    });
   });
 });
 

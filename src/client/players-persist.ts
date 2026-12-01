@@ -54,17 +54,17 @@ export class RosterBook {
     this.o.onBroken();
   }
 
-  commit(): void {
+  commit(): boolean {
     const store = this.o.store;
     if (!store) {
       this.markSynced();
-      return;
+      return true;
     }
-    if (this.broken) return;
+    if (this.broken) return false;
     const disk = this.readDisk();
     if (disk.status === "invalid") {
       this.becomeBroken();
-      return;
+      return false;
     }
     const merged = mergeRosters(disk.state, this.state, this.marks);
     this.state = merged.state;
@@ -72,16 +72,23 @@ export class RosterBook {
       store.setItem(PLAYERS_STORAGE_KEY, serializeRoster(this.state));
     } catch {
       toast("保存できませんでした。端末の空き容量を確認してください");
-      return;
+      return false;
     }
     this.markSynced();
     if (merged.dropped) toast(`登録できる選手は${MAX_ROSTER}人までです。新しい選手は保存されませんでした`);
     else if (merged.merged) toast("別のタブで同じ名前が登録されていたため、1人にまとめました");
+    return true;
   }
 
-  touch(id: string): void {
-    this.marks.dirty.add(id);
-    this.commit();
+  touch(...ids: string[]): boolean {
+    for (const id of ids) this.marks.dirty.add(id);
+    return this.commit();
+  }
+
+  discard(ids: readonly string[]): void {
+    const drop = new Set(ids);
+    this.state.players = this.state.players.filter((p) => !drop.has(p.id));
+    for (const id of ids) this.marks.dirty.delete(id);
   }
 
   reorder(): void {

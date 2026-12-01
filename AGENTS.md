@@ -4,7 +4,7 @@
 
 ## 構成
 
-- `public/`: 静的アセット（`league.html`、`team.html`、`players.html`、`feedback.html`、`app.css`、`robots.txt`、`_headers`、`_redirects`、`.assetsignore`、`404.html`）。`public/league.js`、`public/team.js`、`public/players.js`、`public/feedback.js` はビルド成果物で git 管理しない（TOP があったころの `public/top.js` も、手元に残っていても入らないよう ignore している）。`/league` が個人総当たり戦、`/team` が団体戦、`/players` が選手登録、`/feedback` がフィードバック。Workers Assets の既定の html_handling（`auto-trailing-slash`）で `league.html`、`team.html`、`players.html`、`feedback.html` を返す（`/league.html` や `/team/` などは拡張子と末尾の `/` を除いた URL へリダイレクト）。TOP はなく、`/` と `/index.html` は `_redirects` で `/league` へ 302 で移す
+- `public/`: 静的アセット（`league.html`、`team.html`、`players.html`、`feedback.html`、`app.css`、`robots.txt`、`_headers`、`_redirects`、`.assetsignore`、`404.html`、`ogp.jpg`、アイコンと `manifest.webmanifest`）。`public/league.js`、`public/team.js`、`public/players.js`、`public/feedback.js` はビルド成果物で git 管理しない（TOP があったころの `public/top.js` も、手元に残っていても入らないよう ignore している）。`/league` が個人総当たり戦、`/team` が団体戦、`/players` が選手登録、`/feedback` がフィードバック。Workers Assets の既定の html_handling（`auto-trailing-slash`）で `league.html`、`team.html`、`players.html`、`feedback.html` を返す（`/league.html` や `/team/` などは拡張子と末尾の `/` を除いた URL へリダイレクト）。TOP はなく、`/` と `/index.html` は `_redirects` で `/league` へ 302 で移す
 - `src/client/`: フロント（素の TypeScript）。`domain.ts`（対戦順・順位・結果の反転・次の未入力試合・結果コピー文面・入力値の正規化・上限）と `storage.ts`（localStorage のスキーマ検証と、別タブの変更とのマージ。団体戦と共有する）、`team-domain.ts`（団体戦のポジション・勝ち数・勝敗・代表戦・結果コピー文面・入力値の正規化）と `team-storage.ts`（団体戦のスキーマ検証）、`players-domain.ts`（選手登録の名前の正規化・重複と上限の判定・並べ替え・候補の絞り込み）と `players-storage.ts`（選手登録のスキーマ検証と、別タブの変更とのマージ）は DOM に依存しない。`route.ts`（各画面のパスと旧 URL からの移し先）も DOM に依存しない。画面は個人総当たり戦が `league.ts`（`/league`）、団体戦が `team.ts`（`/team`）、選手登録が `players.ts`（`/players`）、フィードバックが `feedback.ts`（`/feedback`）。共通の DOM まわりは `ui.ts`（記号・トースト・確認ダイアログ・フォーカスの保存と復元・個人総当たり戦と団体戦と選手登録の切り替えタブ）、`persist.ts`（localStorage への保存と別タブの変更の反映）、`players-persist.ts`（選手登録の保存と別タブの変更の反映）、`player-suggest.ts`（試合表の選手名の欄に出す登録選手の候補リスト）、`bout-input.ts`（結果の入力画面 `#pmodal`）、`feedback-ui.ts`（フィードバックの画面と送信。`feedback.ts` だけが使う）
 - `src/shared/`: フロントと Worker の両方で使うもの。`feedback.ts`（フィードバック入力の検証）と `turnstile.ts`（Turnstile の action）
 - `src/worker/`: `POST /api/feedback` だけを持つ Worker。`/api/*` 以外は Worker を通らず静的アセットだけで返る（`run_worker_first = ["/api/*"]`、`not_found_handling = "404-page"`）
@@ -268,7 +268,9 @@ Workers Builds の設定:
   npx wrangler d1 execute judo-roundrobin-feedback --remote --command "SELECT created_at, screen, body FROM feedback ORDER BY created_at DESC LIMIT 50"
   ```
 
-- 検索避けとして `robots.txt` で全拒否し、HTML に `noindex` を入れ、静的アセット（`public/_headers`）と API の両方に `X-Robots-Tag: noindex` と CSP などのセキュリティヘッダを付けている。CSP で外部に許可しているのは Turnstile（`challenges.cloudflare.com`）と Google Fonts だけ
+- 検索避けとして `robots.txt` で全拒否し、HTML に `noindex` を入れ、静的アセット（`public/_headers`）と API の両方に `X-Robots-Tag: noindex` と CSP などのセキュリティヘッダを付けている。CSP で外部に許可しているのは Turnstile（`challenges.cloudflare.com`）と Google Fonts だけ。同じオリジンの Web App Manifest を読めるよう `manifest-src 'self'` を入れている
+- アイコン: 藍（`#1f3c88`、app.css の `--ind`）の地に白抜きの「柔」。文字は Zen Kaku Gothic New Black（SIL Open Font License 1.1）の字形をアウトライン化した path で、SVG に `<text>` はない。`favicon.svg`（タブ用。角丸、文字は幅の 84%）と `favicon.ico`（16・32・48px の PNG を入れたもの）、`apple-touch-icon.png`（180px、透過なし）、`icon-192.png` と `icon-512.png`（`purpose: any`、文字は幅の 64%）、`icon-maskable-192.png` と `icon-maskable-512.png`（`purpose: maskable`、文字の輪郭の全点が中心から幅の 37% 以内で、Android のセーフゾーンの中央 80% の円に収まる）。PNG と ICO は生成物をそのままコミットしていて、生成スクリプトはリポジトリにない。各 HTML の `<head>` で `favicon.ico`、`favicon.svg`、`apple-touch-icon.png`、`manifest.webmanifest` と `theme-color` を指す（`test/icons.test.ts` で確かめる）
+- `manifest.webmanifest`: `name` は「柔道試合アプリ」、`short_name` は「柔道試合」、`start_url` は `/league`、`display` は `browser`（iOS のホーム画面アプリは `standalone` だと localStorage が Safari と別になり、Safari で作った試合が見えなくなるため）、`theme_color` は `#1f3c88`、`background_color` は `#ffffff`
 
 ## 規約
 

@@ -29,7 +29,7 @@ const book = new RosterBook({
 
 const app = $("app");
 
-const ROSTER_NOTE = "登録した選手は、いま使っているスマホ（ブラウザ）の中にだけ保存されます。ほかの人のスマホとは共有されません。";
+const ROSTER_NOTE = "登録した選手は、いま使っているスマホの中にだけ保存されます。LINEから開いたときと、SafariやChromeで開いたときでは、保存先が別々です。いつも同じ開き方で使ってください。ほかの人のスマホとは共有されません。";
 
 const ui = {
   draft: "",

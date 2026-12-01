@@ -1,7 +1,7 @@
 import { type Mark, type WinKind, isWinMark } from "./domain";
 import { LEAGUE_PATH, PLAYERS_PATH, TEAM_PATH } from "./route";
 
-export const LOCAL_NOTE = "試合の結果は、いま使っているスマホ（ブラウザ）の中にだけ保存されます。ほかの人のスマホとは共有されません。";
+export const LOCAL_NOTE = "試合の結果は、いま使っているスマホの中にだけ保存されます。LINEから開いたときと、SafariやChromeで開いたときでは、保存先が別々です。いつも同じ開き方で使ってください。ほかの人のスマホとは共有されません。";
 export const NO_STORAGE_NOTE =
   "このブラウザでは保存ができない設定になっています（プライベートブラウズなど）。ページを閉じたり読み込み直したりすると、入力した内容は消えます。";
 export const COPIED = "コピーしました。LINE などに貼り付けて共有してください";

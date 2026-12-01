@@ -1,5 +1,5 @@
 import { PLAYER_NAME_MAX } from "./domain";
-import { type NameCheck, MAX_ROSTER, addPlayer, checkRename, movePlayer, rosterNameKey } from "./players-domain";
+import { type NameCheck, MAX_ROSTER, addPlayers, addPlayersMessage, checkRename, movePlayer, rosterNameKey } from "./players-domain";
 import { RosterBook } from "./players-persist";
 import { feedbackRedirect } from "./route";
 import {
@@ -57,12 +57,13 @@ const vTop = (): string => {
   return `${modeTabs("players")}<h1>選手登録</h1><p class="lead mb8">選手の名前を登録しておくと、個人総当たり戦と団体戦の試合表で、選手名の欄を押したときに候補から選べます。</p>
 <p class="note warn mx-top">${ROSTER_NOTE}</p>
 <div class="panel"><div class="create">
-<div class="field"><label for="pnew">選手名</label><input type="text" id="pnew" value="${esc(ui.draft)}" placeholder="例: 山田 太郎" maxlength="${PLAYER_NAME_MAX}" autocomplete="off"${full ? " disabled" : ""}></div>
+<div class="field"><label for="pnew">選手名</label><p class="phint" id="pnewh">改行で複数人登録できます</p><textarea id="pnew" class="fbt" rows="4" aria-describedby="pnewh" placeholder="例:&#10;山田 太郎&#10;佐藤 花子" autocomplete="off"${full ? " disabled" : ""}>
+${esc(ui.draft)}</textarea></div>
 <button type="button" class="btn" data-act="add"${full ? " disabled" : ""}>追加</button></div>
-<p class="note mt10 ${ui.ok ? "done" : "warn"}" id="pmsg" aria-live="polite">${esc(ui.msg)}</p>${
+<p class="note mt10 ${ui.ok ? "done" : "warn"}" id="pmsg" tabindex="-1" aria-live="polite">${esc(ui.msg)}</p>${
     full ? `<p class="note warn mt10">登録できる選手は${MAX_ROSTER}人までです。新しく登録するには、不要な選手を削除してください。</p>` : ""
   }
-<p class="note mt10">登録できるのは${MAX_ROSTER}人まで、名前は${PLAYER_NAME_MAX}文字までです。同じ名前は登録できません。</p></div>
+<p class="note mt10">1行に1人ずつ書いてください。登録できるのは${MAX_ROSTER}人まで、名前は${PLAYER_NAME_MAX}文字までです。同じ名前は登録できません。</p></div>
 <h2>登録した選手（${n}人）</h2>
 <ol class="list plist">${list}</ol>`;
 };
@@ -92,21 +93,31 @@ const setMsg = (text: string, ok: boolean): void => {
 };
 
 const add = (): void => {
-  const id = uid();
-  const r = addPlayer(book.state, id, ui.draft);
-  if (!r.ok) {
-    setMsg(errorText(r, ui.draft), false);
-    app.querySelector<HTMLElement>("#pnew")?.focus();
+  const r = addPlayers(book.state, ui.draft, uid);
+  const ids = r.added.map((p) => p.id);
+  if (ids.length && !book.touch(...ids)) {
+    if (book.broken) return;
+    book.discard(ids);
+    ui.msg = "保存できなかったため、選手を追加しませんでした。端末の空き容量を確認してください";
+    ui.ok = false;
+    render();
+    app.querySelector<HTMLElement>("#pnew:not(:disabled)")?.focus();
     return;
   }
-  book.touch(id);
-  if (book.state.players.some((p) => p.id === id)) {
-    ui.draft = "";
-    ui.msg = `「${r.name}」を登録しました`;
-    ui.ok = true;
+  const kept = new Set(book.state.players.map((p) => p.name));
+  const lost = r.added.filter((p) => !kept.has(p.name));
+  if (lost.length) {
+    const lostIds = new Set(lost.map((p) => p.id));
+    r.added = r.added.filter((p) => !lostIds.has(p.id));
+    r.truncated = r.truncated.filter((id) => !lostIds.has(id));
+    r.overflow = [...lost.map((p) => p.name), ...r.overflow];
   }
+  const m = addPlayersMessage(r);
+  ui.draft = r.overflow.join("\n");
+  ui.msg = m.text;
+  ui.ok = m.ok;
   render();
-  app.querySelector<HTMLElement>("#pnew:not(:disabled)")?.focus();
+  (app.querySelector<HTMLElement>("#pnew:not(:disabled)") ?? app.querySelector<HTMLElement>("#pmsg"))?.focus();
 };
 
 const focusMoved = (act: string, id: string): void => {
@@ -167,7 +178,6 @@ app.addEventListener("change", (e) => {
 app.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || isComposing()) return;
   const t = e.target as HTMLInputElement;
-  if (t.id === "pnew") add();
   if (t.dataset.pn !== undefined) t.blur();
 });
 

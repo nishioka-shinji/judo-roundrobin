@@ -170,10 +170,12 @@ export function normalizeMatchName(value: string, now: Date): string {
   return value.trim().slice(0, MATCH_NAME_MAX) || defaultMatchName(now);
 }
 
+const stripPlayerName = (value: string): string => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "").trim();
+
+export const isPlayerNameTooLong = (value: string): boolean => stripPlayerName(value).length > PLAYER_NAME_MAX;
+
 export function normalizePlayerName(value: string): string {
-  return value
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "")
-    .trim()
+  return stripPlayerName(value)
     .slice(0, PLAYER_NAME_MAX)
     .replace(/\p{Cs}/gu, "")
     .trim();

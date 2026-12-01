@@ -1,4 +1,4 @@
-import { normalizePlayerName } from "./domain";
+import { PLAYER_NAME_MAX, isPlayerNameTooLong, normalizePlayerName } from "./domain";
 
 export const MAX_ROSTER = 200;
 export const ROSTER_ID_MAX = 32;
@@ -59,4 +59,60 @@ export function suggestNames(registered: readonly string[], query: string, used:
   const q = fold(query);
   const taken = new Set(used.map(rosterNameKey).filter((x) => x !== ""));
   return registered.filter((n) => !taken.has(n) && (!q || fold(n).includes(q)));
+}
+
+export const splitNameLines = (text: string): string[] => text.split(/\r\n|\n|\r/);
+
+export interface AddPlayersResult {
+  added: Player[];
+  registered: string[];
+  repeated: string[];
+  overflow: string[];
+  truncated: string[];
+}
+
+export function addPlayers(roster: Roster, text: string, newId: () => string): AddPlayersResult {
+  const res: AddPlayersResult = { added: [], registered: [], repeated: [], overflow: [], truncated: [] };
+  const mine = new Set<string>();
+  for (const line of splitNameLines(text)) {
+    const r = checkNewName(roster, line);
+    if (r.ok) {
+      const p = { id: newId(), name: r.name };
+      roster.players.push(p);
+      res.added.push(p);
+      if (isPlayerNameTooLong(line)) res.truncated.push(p.id);
+      mine.add(p.name);
+      continue;
+    }
+    if (r.error === "empty") continue;
+    const name = rosterNameKey(line);
+    if (mine.has(name)) {
+      res.repeated.push(name);
+      continue;
+    }
+    mine.add(name);
+    if (r.error === "duplicate") res.registered.push(name);
+    else res.overflow.push(line);
+  }
+  return res;
+}
+
+export function addPlayersMessage(r: AddPlayersResult): { text: string; ok: boolean } {
+  const a = r.added.length;
+  const reg = r.registered.length;
+  const rep = r.repeated.length;
+  const over = r.overflow.length;
+  const cut = r.truncated.length;
+  if (!a && !reg && !rep && !over) return { text: "名前を入力してください", ok: false };
+  if (!a && !rep && !over && reg === 1) return { text: `「${r.registered[0]}」はもう登録されています`, ok: false };
+  const reasons = [reg ? `${reg}人は登録済み` : "", rep ? `${rep}人は同じ名前が重なっていた` : ""].filter(Boolean).join("、");
+  const notes = [
+    cut ? `${cut}人は${PLAYER_NAME_MAX}文字を超えたため切りました` : "",
+    reasons ? `${reasons}${rep ? "" : "の"}ためスキップしました` : "",
+  ].filter(Boolean);
+  const skip = notes.length ? `（${notes.join("。")}）` : "";
+  const head = a === 1 ? `「${r.added[0]!.name}」を追加しました${skip}` : a ? `${a}人追加しました${skip}` : `追加した選手はいません${skip}`;
+  if (!over) return { text: head, ok: a > 0 };
+  const tail = `上限の${MAX_ROSTER}人に達したため、${over}人は追加できませんでした。追加できなかった名前は欄に残しています`;
+  return { text: a || reasons ? `${head}。${tail}` : tail, ok: false };
 }

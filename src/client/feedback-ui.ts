@@ -58,7 +58,7 @@ export function createFeedback(o: FeedbackOptions) {
     .join("")}</div>
   <label for="fbbody">内容 <span class="tred">必須</span></label>
   <textarea id="fbbody" class="fbt" rows="6" maxlength="${FEEDBACK_BODY_MAX}">${esc(ui.fb.body)}</textarea>
-  <ul class="note fbn mt6"><li class="warn">個人を特定できる情報は書かないでください（ご自身のものも含みます）。</li><li>試合の記録や登録した選手名は送信されません。送信されるのは、このフォームで選んだ画面と入力した内容だけです。内容は外部のデータベースに保存され、アプリを作っている人に届きます。</li></ul>
+  <ul class="note fbn mt6"><li class="warn">個人を特定できる情報は書かないでください（ご自身のものも含みます）。</li><li>試合の記録や登録した選手名は送信されません。送信されるのは、このフォームで選んだ画面と入力した内容だけです。内容は外部のデータベースに保存され、アプリを作っている人に届きます。</li>${SITE_KEY ? `<li>送信ボタンの上に出る「Cloudflare」のロゴ入りの枠は、いたずらの自動送信を防ぐための確認です。怪しいものではないので、気にせずそのまま送信してください。チェックボックスが出たときだけ押してください。</li>` : ""}</ul>
   ${SITE_KEY ? `<div id="ts" class="ts"></div>` : `<p id="fbclosed" class="note warn mt14">現在フィードバックを受け付けていません。</p>`}
   <p id="fberr" class="note warn mt4" role="alert" hidden></p>
   <button type="submit" class="btn submit" id="fbsend"${SITE_KEY ? "" : " disabled"}>送信する</button>

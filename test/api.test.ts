@@ -118,7 +118,7 @@ describe("POST /api/feedback", () => {
     expect((await rows())[0]).toMatchObject({ screen: "メニュー画面" });
   });
 
-  it.each(["団体戦作成画面", "団体戦試合表画面", "団体戦試合入力画面"])("stores the screen %s", async (screen) => {
+  it.each(["団体戦作成画面", "団体戦試合表画面", "団体戦試合入力画面", "選手登録画面"])("stores the screen %s", async (screen) => {
     const res = await call(makeRequest({ body: { screen, body: "使いやすいです", turnstileToken: "pass" } }));
     expect(res.status).toBe(201);
     expect((await rows())[0]).toMatchObject({ screen });

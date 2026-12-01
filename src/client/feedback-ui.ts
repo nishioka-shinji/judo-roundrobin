@@ -63,7 +63,7 @@ export function createFeedback(o: FeedbackOptions) {
   <p id="fberr" class="note warn mt4" role="alert" hidden></p>
   <button type="submit" class="btn submit" id="fbsend"${SITE_KEY ? "" : " disabled"}>送信する</button>
   </form>
-  <p class="note">試合の記録は送信されません。</p>`;
+  <p class="note">試合の記録や登録した選手名は送信されません。送信されるのは、このフォームで選んだ画面と入力した内容だけです。内容は外部のデータベースに保存され、運営者に通知されます。</p>`;
 
   function loadTurnstile(): Promise<TurnstileApi> {
     if (window.turnstile) return Promise.resolve(window.turnstile);

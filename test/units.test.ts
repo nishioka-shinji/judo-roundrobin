@@ -19,6 +19,7 @@ describe("feedback validation", () => {
       ["団体戦作成画面", "団体戦の作成画面"],
       ["団体戦試合表画面", "団体戦の試合表"],
       ["団体戦試合入力画面", "団体戦の結果の入力画面"],
+      ["選手登録画面", "選手登録の画面"],
       ["その他", "その他"],
     ]);
   });
@@ -26,6 +27,12 @@ describe("feedback validation", () => {
   it("offers every screen but the old TOP menu on the form", () => {
     expect(FEEDBACK_FORM_SCREENS).not.toContain("メニュー画面");
     expect(FEEDBACK_FORM_SCREENS.map((k) => FEEDBACK_SCREEN_LABELS[k])).not.toContain("TOP画面");
+  });
+
+  it("offers the player registry screen on the form and accepts it", () => {
+    expect(FEEDBACK_FORM_SCREENS).toContain("選手登録画面");
+    expect(FEEDBACK_SCREEN_LABELS["選手登録画面"]).toBe("選手登録の画面");
+    expect(validateFeedback({ screen: "選手登録画面", body: " 使いやすい " })).toEqual({ ok: true, value: { screen: "選手登録画面", body: "使いやすい" } });
   });
 
   it.each(FEEDBACK_SCREENS)("accepts the screen %s", (screen) => {
@@ -145,6 +152,7 @@ describe("slack notification", () => {
     expect(screenField("団体戦作成画面")).toBe("画面: 団体戦の作成画面");
     expect(screenField("団体戦試合表画面")).toBe("画面: 団体戦の試合表");
     expect(screenField("団体戦試合入力画面")).toBe("画面: 団体戦の結果の入力画面");
+    expect(screenField("選手登録画面")).toBe("画面: 選手登録の画面");
     expect(screenField("")).toBe("画面: （未選択）");
   });
 

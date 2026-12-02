@@ -9,8 +9,12 @@ import {
   addPlayersMessage,
   checkNewName,
   checkRename,
+  isSortedByName,
   movePlayer,
   renamePlayer,
+  rosterNamesText,
+  sortPlayersByName,
+  sortedByName,
   splitNameLines,
   suggestNames,
 } from "../src/client/players-domain";
@@ -71,6 +75,97 @@ describe("roster names", () => {
     expect(movePlayer(r, "a", 1)).toBe(true);
     expect(ids(r)).toEqual(["c", "a", "b"]);
     expect(movePlayer(r, "zz", 1)).toBe(false);
+  });
+});
+
+describe("sorting by name", () => {
+  it("sorts in ascending and descending order", () => {
+    const r = roster(p("c", "うえだ"), p("a", "あおき"), p("b", "いとう"));
+    expect(sortPlayersByName(r, "asc")).toBe(true);
+    expect(names(r)).toEqual(["あおき", "いとう", "うえだ"]);
+    expect(sortPlayersByName(r, "desc")).toBe(true);
+    expect(names(r)).toEqual(["うえだ", "いとう", "あおき"]);
+    expect(ids(r)).toEqual(["c", "b", "a"]);
+  });
+
+  it("orders mixed scripts with the Japanese collator", () => {
+    const r = roster(...["山田", "やまだ", "Bob", "阿部", "alice", "アベ", "かとう"].map((n, i) => p(`p${i}`, n)));
+    sortPlayersByName(r, "asc");
+    expect(names(r)).toEqual(["alice", "Bob", "アベ", "かとう", "やまだ", "阿部", "山田"]);
+    sortPlayersByName(r, "desc");
+    expect(names(r)).toEqual(["山田", "阿部", "やまだ", "かとう", "アベ", "Bob", "alice"]);
+  });
+
+  it("keeps the current order of hiragana and katakana names that read the same", () => {
+    const r = roster(p("a", "ヤマダ"), p("b", "あべ"), p("c", "やまだ"), p("d", "アベ"));
+    sortPlayersByName(r, "asc");
+    expect(names(r)).toEqual(["あべ", "アベ", "ヤマダ", "やまだ"]);
+    sortPlayersByName(r, "desc");
+    expect(names(r)).toEqual(["ヤマダ", "やまだ", "あべ", "アベ"]);
+  });
+
+  it("reports no change when the roster is already in that order", () => {
+    const r = roster(p("a", "あおき"), p("b", "いとう"), p("c", "うえだ"));
+    const before = r.players;
+    expect(sortPlayersByName(r, "asc")).toBe(false);
+    expect(r.players).toBe(before);
+    expect(sortPlayersByName(roster(), "asc")).toBe(false);
+    expect(sortPlayersByName(roster(p("a")), "desc")).toBe(false);
+  });
+
+  it("treats names that differ only in hiragana and katakana as already sorted", () => {
+    const r = roster(p("a", "あべ"), p("b", "アベ"));
+    expect(isSortedByName(r.players, "asc")).toBe(true);
+    expect(isSortedByName(r.players, "desc")).toBe(true);
+    expect(sortPlayersByName(r, "asc")).toBe(false);
+    expect(sortPlayersByName(r, "desc")).toBe(false);
+    expect(ids(r)).toEqual(["a", "b"]);
+  });
+
+  it("keeps the sorted order when merging with a player another tab added", () => {
+    const local = roster(p("c", "うえだ"), p("a", "あおき"), p("b", "いとう"));
+    const disk = roster(p("c", "うえだ"), p("a", "あおき"), p("b", "いとう"), p("x", "あいだ"));
+    expect(sortPlayersByName(local, "asc")).toBe(true);
+    const marks = { known: new Set(["a", "b", "c"]), dirty: new Set<string>(), deleted: new Set<string>(), reordered: true };
+    expect(ids(mergeRosters(disk, local, marks).state)).toEqual(["a", "b", "c", "x"]);
+    expect(ids(mergeRosters(disk, local, { ...marks, reordered: false }).state)).toEqual(["c", "a", "b", "x"]);
+  });
+
+  it("does not change the roster when only computing the sorted order", () => {
+    const r = roster(p("b", "いとう"), p("a", "あおき"));
+    expect(sortedByName(r.players, "asc").map((x) => x.id)).toEqual(["a", "b"]);
+    expect(ids(r)).toEqual(["b", "a"]);
+  });
+
+  it("keeps the sorted order for the copied names", () => {
+    const r = roster(p("b", "いとう"), p("a", "あおき"));
+    sortPlayersByName(r, "asc");
+    expect(rosterNamesText(r)).toBe("あおき\nいとう");
+  });
+});
+
+describe("rosterNamesText", () => {
+  it("joins the names in registered order with line breaks", () => {
+    expect(rosterNamesText(roster(p("a", "山田 太郎"), p("b", "佐藤 花子"), p("c", "鈴木")))).toBe("山田 太郎\n佐藤 花子\n鈴木");
+  });
+
+  it("gives an empty string for an empty roster", () => {
+    expect(rosterNamesText(roster())).toBe("");
+  });
+
+  it("follows the order after moving players", () => {
+    const r = roster(p("a"), p("b"), p("c"));
+    movePlayer(r, "c", -1);
+    expect(rosterNamesText(r)).toBe("a\nc\nb");
+  });
+
+  it("gives text that adds the same roster on another device", () => {
+    const src = roster(p("a", "山田 太郎"), p("b", "佐藤 花子"), p("c", "鈴木"));
+    const dst = roster(p("x", "佐藤 花子"));
+    let n = 0;
+    const r = addPlayers(dst, rosterNamesText(src), () => `n${++n}`);
+    expect(names(dst)).toEqual(["佐藤 花子", "山田 太郎", "鈴木"]);
+    expect(r.registered).toEqual(["佐藤 花子"]);
   });
 });
 

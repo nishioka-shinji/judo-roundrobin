@@ -53,6 +53,25 @@ export function movePlayer(roster: Roster, id: string, delta: -1 | 1): boolean {
   return true;
 }
 
+export type NameOrder = "asc" | "desc";
+
+const nameCollator = new Intl.Collator("ja");
+
+export function sortedByName(players: readonly Player[], order: NameOrder): Player[] {
+  const sign = order === "asc" ? 1 : -1;
+  return [...players].sort((a, b) => sign * nameCollator.compare(a.name, b.name));
+}
+
+export function isSortedByName(players: readonly Player[], order: NameOrder): boolean {
+  return sortedByName(players, order).every((p, i) => p === players[i]);
+}
+
+export function sortPlayersByName(roster: Roster, order: NameOrder): boolean {
+  if (isSortedByName(roster.players, order)) return false;
+  roster.players = sortedByName(roster.players, order);
+  return true;
+}
+
 export const rosterNamesText = (roster: Roster): string => roster.players.map((p) => p.name).join("\n");
 
 const fold = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");

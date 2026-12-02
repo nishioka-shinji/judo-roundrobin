@@ -11,6 +11,7 @@ import {
   checkRename,
   movePlayer,
   renamePlayer,
+  rosterNamesText,
   splitNameLines,
   suggestNames,
 } from "../src/client/players-domain";
@@ -71,6 +72,31 @@ describe("roster names", () => {
     expect(movePlayer(r, "a", 1)).toBe(true);
     expect(ids(r)).toEqual(["c", "a", "b"]);
     expect(movePlayer(r, "zz", 1)).toBe(false);
+  });
+});
+
+describe("rosterNamesText", () => {
+  it("joins the names in registered order with line breaks", () => {
+    expect(rosterNamesText(roster(p("a", "山田 太郎"), p("b", "佐藤 花子"), p("c", "鈴木")))).toBe("山田 太郎\n佐藤 花子\n鈴木");
+  });
+
+  it("gives an empty string for an empty roster", () => {
+    expect(rosterNamesText(roster())).toBe("");
+  });
+
+  it("follows the order after moving players", () => {
+    const r = roster(p("a"), p("b"), p("c"));
+    movePlayer(r, "c", -1);
+    expect(rosterNamesText(r)).toBe("a\nc\nb");
+  });
+
+  it("gives text that adds the same roster on another device", () => {
+    const src = roster(p("a", "山田 太郎"), p("b", "佐藤 花子"), p("c", "鈴木"));
+    const dst = roster(p("x", "佐藤 花子"));
+    let n = 0;
+    const r = addPlayers(dst, rosterNamesText(src), () => `n${++n}`);
+    expect(names(dst)).toEqual(["佐藤 花子", "山田 太郎", "鈴木"]);
+    expect(r.registered).toEqual(["佐藤 花子"]);
   });
 });
 

@@ -89,8 +89,8 @@ export const copyText = async (t: string): Promise<boolean> => {
   }
 };
 
-export const copyResult = (t: string): void => {
-  void copyText(t).then((ok) => toast(ok ? COPIED : "コピーできませんでした"));
+export const copyResult = (t: string, done: string = COPIED): void => {
+  void copyText(t).then((ok) => toast(ok ? done : "コピーできませんでした"));
 };
 
 let pending: (() => void) | null = null;

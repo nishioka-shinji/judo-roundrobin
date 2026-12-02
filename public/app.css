@@ -210,6 +210,8 @@ table.rr.tm{width:100%;min-width:max-content}
 .psug li:hover{background:color-mix(in srgb,var(--ind) 8%,transparent)}
 .psug li[aria-selected=true]{background:var(--ind);color:#fff}
 .phint{font-size:13px;color:var(--sub);margin:0 0 6px}
+.phead{justify-content:space-between;margin:28px 0 10px}
+.phead h2{margin:0}
 .plist li.prow{display:grid;grid-template-columns:2em 1fr auto;gap:4px 8px;align-items:center;padding:8px 0}
 .plist .pno{color:var(--sub);font-size:14px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
 .plist .pact{display:flex;gap:6px}

@@ -1,5 +1,5 @@
 import { PLAYER_NAME_MAX } from "./domain";
-import { type NameCheck, MAX_ROSTER, addPlayers, addPlayersMessage, checkRename, movePlayer, rosterNameKey } from "./players-domain";
+import { type NameCheck, MAX_ROSTER, addPlayers, addPlayersMessage, checkRename, movePlayer, rosterNameKey, rosterNamesText } from "./players-domain";
 import { RosterBook } from "./players-persist";
 import { feedbackRedirect } from "./route";
 import {
@@ -7,6 +7,7 @@ import {
   NO_STORAGE_NOTE,
   ask,
   cancelAsk,
+  copyResult,
   deferWhileComposing,
   esc,
   initPage,
@@ -63,8 +64,8 @@ ${esc(ui.draft)}</textarea></div>
 <p class="note mt10 ${ui.ok ? "done" : "warn"}" id="pmsg" tabindex="-1" aria-live="polite">${esc(ui.msg)}</p>${
     full ? `<p class="note warn mt10">登録できる選手は${MAX_ROSTER}人までです。新しく登録するには、不要な選手を削除してください。</p>` : ""
   }
-<p class="note mt10">1行に1人ずつ書いてください。登録できるのは${MAX_ROSTER}人まで、名前は${PLAYER_NAME_MAX}文字までです。同じ名前は登録できません。</p></div>
-<h2>登録した選手（${n}人）</h2>
+<p class="note mt10">1行に1人ずつ書いてください。登録できるのは${MAX_ROSTER}人まで、名前は${PLAYER_NAME_MAX}文字までです。同じ名前は登録できません。「名前をコピー」でコピーした名前は、別の端末のこの欄に貼り付けて追加できます。</p></div>
+<div class="row phead"><h2>登録した選手（${n}人）</h2><button type="button" class="btn sm ghost" data-act="copy"${n ? "" : " disabled"}>名前をコピー</button></div>
 <ol class="list plist">${list}</ol>`;
 };
 
@@ -188,6 +189,10 @@ app.addEventListener("click", (e) => {
   const id = b.dataset.id ?? "";
   if (a === "add") {
     add();
+    return;
+  }
+  if (a === "copy") {
+    if (book.state.players.length) copyResult(rosterNamesText(book.state), "名前をコピーしました");
     return;
   }
   if (a === "up" || a === "down") {

@@ -53,6 +53,8 @@ export function movePlayer(roster: Roster, id: string, delta: -1 | 1): boolean {
   return true;
 }
 
+export const rosterNamesText = (roster: Roster): string => roster.players.map((p) => p.name).join("\n");
+
 const fold = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
 export function suggestNames(registered: readonly string[], query: string, used: readonly string[]): string[] {

@@ -141,7 +141,7 @@ const boutListHtml = (m: Match): string =>
         ? `<span class="un">未入力</span>`
         : v === "x"
           ? `${cross()} 引き分け`
-          : `${ring(v[1] as WinKind)} ${esc(playerName(m, v[0] === "A" ? i : j))} の${WIN_LABEL[v[1] as WinKind]}勝ち`;
+          : `${ring(v[1] as WinKind)} ${esc(playerName(m, v[0] === "A" ? i : j))} の${WIN_LABEL[v[1] as WinKind]}`;
       return `<li><div class="bi"><span class="bn">第${no}試合</span><span class="bv"><span class="${v && v[0] === "A" ? "w" : ""}">${esc(playerName(m, i))}</span> 対 <span class="${v && v[0] === "B" ? "w" : ""}">${esc(playerName(m, j))}</span></span><span class="br">${res}</span>${
         a || b ? `<span class="bp">${esc(playerName(m, i))}: ${a || "−"} ／ ${esc(playerName(m, j))}: ${b || "−"}</span>` : ""
       }</div></li>`;
@@ -184,7 +184,7 @@ const vMatch = (id: string): string => {
   <p class="note warn mt6">${LOCAL_NOTE}</p>
   ${action}
   <div class="scroll"><table class="rr${played ? "" : " prep"}"><thead><tr><th class="tl">選手名（押して編集）</th>${head}<th>勝</th><th>負</th><th>分</th><th>順位</th></tr></thead><tbody>${body}</tbody></table></div>
-  <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
+  <div class="legend"><span>${ring("o")} 一本勝</span><span>${ring("w")} 優勢勝（技有）</span><span>${ring("y")} 優勢勝（有効）</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <h2>試合一覧</h2>
   <ol class="bl">${boutListHtml(m)}</ol>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;

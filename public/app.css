@@ -220,3 +220,14 @@ table.rr.tm{width:100%;min-width:max-content}
 .plist .perr{grid-column:2/-1;margin:0;font-size:13px}
 .btn.mv{background:var(--bg);color:var(--ind);width:40px;padding:0;font-size:18px}
 @media(max-width:600px){.plist li.prow{grid-template-columns:1.6em 1fr}.plist .pact{grid-column:2/-1}}
+.nums button:disabled{opacity:.35;cursor:default}
+.pick{flex:1 1 100%}
+.plh{gap:4px 10px;margin-bottom:6px}
+.pcnt{font-size:13px;font-weight:700;color:var(--ind)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:inherit;font-weight:700;font-size:15px;line-height:1.3;min-height:44px;max-width:100%;padding:4px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-align:left;overflow-wrap:anywhere}
+.chips button[aria-pressed=true]{background:var(--ind);border-color:var(--ind);color:#fff}
+.chips button:not(:disabled):not([aria-pressed=true]):hover{background:color-mix(in srgb,var(--ind) 8%,var(--bg))}
+.chips button:disabled{opacity:.4;cursor:default}
+.chips .ord{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border-radius:99px;background:#fff;color:var(--ind);font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+.pick .phint{margin:6px 0 0}

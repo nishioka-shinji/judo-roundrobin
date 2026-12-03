@@ -9,10 +9,12 @@ import {
   type WinKind,
   boutOrder,
   bouts,
+  countForPicks,
   cellMark,
   createMatch,
   defaultMatchName,
   letter,
+  matchNames,
   nextUnplayed,
   normalizeMatchName,
   normalizePlayerName,
@@ -27,10 +29,10 @@ import {
 } from "./domain";
 import { STORAGE_KEY, parseState } from "./storage";
 import { Persist } from "./persist";
-import { feedbackRedirect } from "./route";
+import { PLAYERS_PATH, feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
 import { attachSuggest, comboAttrs } from "./player-suggest";
-import { suggestNames } from "./players-domain";
+import { livePicks, pickedNames, suggestNames, togglePick } from "./players-domain";
 import { PLAYERS_STORAGE_KEY, rosterCache } from "./players-storage";
 import {
   $,
@@ -82,19 +84,50 @@ const sg = attachSuggest(app, {
   },
 });
 
+const onTop = (): boolean => !db.broken && !location.hash.startsWith("#match-");
+
 addEventListener("storage", (e) => {
   if (e.storageArea !== store || (e.key !== null && e.key !== PLAYERS_STORAGE_KEY)) return;
   roster.invalidate();
   sg.refresh();
+  if (onTop()) refreshUi();
 });
 
 addEventListener("pageshow", (e) => {
-  if (e.persisted) roster.invalidate();
+  if (!e.persisted) return;
+  roster.invalidate();
+  if (onTop()) refreshUi();
 });
 
-const ui = {
+const ui: { n: number; name: string; picks: string[] } = {
   n: 4,
   name: defaultMatchName(new Date()),
+  picks: [],
+};
+
+const syncPicks = (): string[] => {
+  ui.picks = livePicks(ui.picks, roster.players());
+  return pickedNames(ui.picks, roster.players());
+};
+
+const vPick = (): string => {
+  const players = roster.players();
+  const k = ui.picks.length;
+  const full = k >= MAX_PLAYERS;
+  const head = `<div class="row plh"><label id="pickl" class="m0">選手</label>${players.length ? `<span class="pcnt">${k}人選択中</span>` : ""}</div>`;
+  if (!players.length)
+    return `<div class="pick">${head}<p class="phint">登録した選手はいません。<a href="${PLAYERS_PATH}" class="link">選手登録</a>で登録すると、ここから選んで試合を作れます。</p></div>`;
+  const chips = players
+    .map((p) => {
+      const at = ui.picks.indexOf(p.id);
+      const on = at >= 0;
+      return `<button type="button" data-pick="${esc(p.id)}" aria-pressed="${on}"${!on && full ? " disabled" : ""}>${on ? `<span class="ord">${at + 1}</span>` : ""}${esc(p.name)}</button>`;
+    })
+    .join("");
+  const hint = full
+    ? `選べるのは${MAX_PLAYERS}人までです。`
+    : "押した順に1人目から入ります。選んだ人数より少なくするときは、選択を外してください。";
+  return `<div class="pick">${head}<div class="chips" role="group" aria-labelledby="pickl">${chips}</div><p class="phint">${hint}</p></div>`;
 };
 
 const total = (m: Match): number => totalBouts(m.names.length);
@@ -107,9 +140,14 @@ const cur = (): Match | undefined => {
 const vTop = (): string => {
   const now = new Date();
   const full = db.state.matches.length >= MAX_MATCHES;
+  const picked = syncPicks();
   const nums = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS)
-    .map((n) => `<button type="button" data-n="${n}" class="${n === ui.n ? "on" : ""}" aria-pressed="${n === ui.n}">${n}</button>`)
+    .map(
+      (n) =>
+        `<button type="button" data-n="${n}" class="${n === ui.n ? "on" : ""}" aria-pressed="${n === ui.n}"${n < picked.length ? " disabled" : ""}>${n}</button>`,
+    )
     .join("");
+  const names = matchNames(ui.n, picked);
   const list = db.state.matches.length
     ? db.state.matches
         .map(
@@ -122,9 +160,14 @@ const vTop = (): string => {
 <p class="note warn mx-top">${LOCAL_NOTE}</p>
 <div class="panel"><div class="create">
 <div><label>人数</label><div class="nums" role="group" aria-label="人数">${nums}</div></div>
+${vPick()}
 <div class="field"><label for="mname">試合名</label><input type="text" id="mname" value="${esc(ui.name)}" placeholder="${esc(defaultMatchName(now))}" maxlength="${MATCH_NAME_MAX}"></div>
 <button type="button" class="btn" data-act="create"${full ? " disabled" : ""}>試合作成</button></div>${full ? `<p class="note warn mt10">保存できる試合は${MAX_MATCHES}件までです。新しく作るには、不要な試合を削除してください。</p>` : ""}
-<p class="note mt10">${ui.n}人 ・ ${totalBouts(ui.n)}試合。選手名は ${letter(0)}〜${letter(ui.n - 1)} で作られ、試合画面で書き換えられます。</p></div>
+<p class="note mt10">${ui.n}人 ・ ${totalBouts(ui.n)}試合。${
+    picked.length
+      ? `選手名は ${names.map((x) => `「${esc(x)}」`).join("")} の順で作られ、試合画面で書き換えられます。`
+      : `選手名は ${letter(0)}〜${letter(ui.n - 1)} で作られ、試合画面で書き換えられます。`
+  }</p></div>
 <h2>作成した試合</h2>
 <ul class="list">${list}</ul>`;
 };
@@ -288,6 +331,14 @@ app.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
   if (!b) return;
   const d = b.dataset;
+  if (d.pick !== undefined) {
+    const id = d.pick;
+    ui.picks = togglePick(livePicks(ui.picks, roster.players()), id);
+    ui.n = countForPicks(ui.n, ui.picks.length);
+    render();
+    app.querySelector<HTMLElement>(`[data-pick="${CSS.escape(id)}"]`)?.focus();
+    return;
+  }
   if (d.n) {
     ui.n = Number(d.n);
     render();
@@ -320,7 +371,9 @@ app.addEventListener("click", (e) => {
       toast(`保存できる試合は${MAX_MATCHES}件までです`);
       return;
     }
-    const m = createMatch({ id: uid(), n: ui.n, name: ui.name, now: new Date() });
+    const picked = syncPicks();
+    const n = countForPicks(ui.n, picked.length);
+    const m = createMatch({ id: uid(), n, name: ui.name, now: new Date(), names: picked });
     db.state.matches.unshift(m);
     db.touch(m.id);
     if (!db.state.matches.some((x) => x.id === m.id)) {
@@ -328,6 +381,7 @@ app.addEventListener("click", (e) => {
       return;
     }
     ui.name = defaultMatchName(new Date());
+    ui.picks = [];
     location.hash = "match-" + m.id;
     return;
   }
@@ -356,7 +410,7 @@ addEventListener("hashchange", () => {
   scrollTo(0, 0);
 });
 
-const FOCUS_KEYS = ["name", "c", "w", "go", "back", "n", "cell", "act"] as const;
+const FOCUS_KEYS = ["name", "c", "w", "go", "back", "n", "pick", "cell", "act"] as const;
 
 function becomeBroken(): void {
   bi.hide();

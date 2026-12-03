@@ -1,4 +1,4 @@
-import { PLAYER_NAME_MAX, isPlayerNameTooLong, normalizePlayerName } from "./domain";
+import { MAX_PLAYERS, PLAYER_NAME_MAX, isPlayerNameTooLong, normalizePlayerName } from "./domain";
 
 export const MAX_ROSTER = 200;
 export const ROSTER_ID_MAX = 32;
@@ -136,4 +136,22 @@ export function addPlayersMessage(r: AddPlayersResult): { text: string; ok: bool
   if (!over) return { text: head, ok: a > 0 };
   const tail = `上限の${MAX_ROSTER}人に達したため、${over}人は追加できませんでした。追加できなかった名前は欄に残しています`;
   return { text: a || reasons ? `${head}。${tail}` : tail, ok: false };
+}
+
+export function togglePick(picks: readonly string[], id: string, max: number = MAX_PLAYERS): string[] {
+  if (picks.includes(id)) return picks.filter((x) => x !== id);
+  return picks.length >= max ? [...picks] : [...picks, id];
+}
+
+export function livePicks(picks: readonly string[], players: readonly Player[]): string[] {
+  const ids = new Set(players.map((p) => p.id));
+  return picks.filter((id) => ids.has(id));
+}
+
+export function pickedNames(picks: readonly string[], players: readonly Player[]): string[] {
+  const byId = new Map(players.map((p) => [p.id, p.name]));
+  return picks.flatMap((id) => {
+    const name = byId.get(id);
+    return name === undefined ? [] : [name];
+  });
 }

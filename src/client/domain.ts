@@ -185,13 +185,20 @@ export function isValidPlayerCount(n: number): boolean {
   return Number.isInteger(n) && n >= MIN_PLAYERS && n <= MAX_PLAYERS;
 }
 
-export function createMatch(opts: { id: string; n: number; name: string; now: Date }): Match {
+export const countForPicks = (n: number, picked: number): number => Math.max(n, picked);
+
+export function matchNames(n: number, picked: readonly string[] = []): string[] {
+  return Array.from({ length: n }, (_, i) => normalizePlayerName(picked[i] ?? "") || letter(i));
+}
+
+export function createMatch(opts: { id: string; n: number; name: string; now: Date; names?: readonly string[] }): Match {
   if (!isValidPlayerCount(opts.n)) throw new RangeError("invalid player count");
+  if (opts.names && opts.names.length > opts.n) throw new RangeError("too many names");
   return {
     id: opts.id,
     name: normalizeMatchName(opts.name, opts.now),
     date: jstDate(opts.now),
-    names: Array.from({ length: opts.n }, (_, i) => letter(i)),
+    names: matchNames(opts.n, opts.names),
     res: {},
     sc: {},
     hist: [],

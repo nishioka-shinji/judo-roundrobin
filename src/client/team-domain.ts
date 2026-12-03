@@ -127,7 +127,7 @@ export function boutResultText(m: TeamMatch, no: number): string {
   if (!v) return "未入力";
   if (v === "x") return "引き分け";
   const [a, b] = boutPlayers(m, no);
-  return `${v[0] === "A" ? a : b} の${WIN_LABEL[v[1] as WinKind]}勝ち`;
+  return `${v[0] === "A" ? a : b} の${WIN_LABEL[v[1] as WinKind]}`;
 }
 
 export function teamResultText(m: TeamMatch): string {

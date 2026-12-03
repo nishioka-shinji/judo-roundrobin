@@ -222,7 +222,7 @@ const vMatch = (id: string): string => {
   ${action}
   <div class="scroll tvw">${verticalTable(m)}</div>
   <div class="scroll tmw"><table class="rr tm n${m.size}${played ? "" : " prep"}"><thead><tr><th class="tl"></th>${head}<th class="ws">勝数</th></tr></thead><tbody>${nameRow(m, "A")}${markRow(m, "A")}${markRow(m, "B")}${nameRow(m, "B")}</tbody></table></div>
-  <div class="legend"><span>${ring("o")} 一本</span><span>${ring("w")} 技あり</span><span>${ring("y")} 有効</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
+  <div class="legend"><span>${ring("o")} 一本勝</span><span>${ring("w")} 優勢勝（技有）</span><span>${ring("y")} 優勢勝（有効）</span><span>${tri()} 負け</span><span>${cross()} 引き分け</span><span>表のマスを押すと結果を編集できます。</span></div>
   <div class="row mt24"><button type="button" class="btn dl ml0" data-act="delmatch" data-id="${esc(m.id)}">この試合を削除</button></div>`;
 };
 

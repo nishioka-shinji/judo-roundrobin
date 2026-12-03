@@ -34,12 +34,12 @@ export interface BoutHost<M extends BoutMatch> {
 export type OpenBout = { id: string; no: number; edit: boolean } | { id: string; done: true };
 
 const WIN_BUTTONS: [WinKind, string][] = [
-  ["o", "一本"],
-  ["w", "技あり"],
-  ["y", "有効"],
+  ["o", "一本勝"],
+  ["w", "優勢勝（技有）"],
+  ["y", "優勢勝（有効）"],
 ];
 const POINT_BUTTONS: [PointKind, string][] = [
-  ["w", "技あり"],
+  ["w", "技有"],
   ["y", "有効"],
   ["s", "指導"],
 ];
@@ -118,7 +118,7 @@ export function createBoutInput<M extends BoutMatch>(host: BoutHost<M>) {
         ([s, p, who]) =>
           `<div class="col s${s}"><p class="who">${esc(who)}</p>${WIN_BUTTONS.map(
             ([wk, l]) =>
-              `<button type="button" data-w="${s}${wk}" class="${v === s + wk ? "cur" : ""}" aria-label="${esc(p)} の${l}勝ち">${ring(wk)}<span>${l}勝ち</span></button>`,
+              `<button type="button" data-w="${s}${wk}" class="${v === s + wk ? "cur" : ""}" aria-label="${esc(p)} の${l}">${ring(wk)}<span>${l}</span></button>`,
           ).join("")}</div>`,
       )
       .join("");

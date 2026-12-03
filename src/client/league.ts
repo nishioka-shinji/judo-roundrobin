@@ -9,7 +9,6 @@ import {
   type WinKind,
   boutOrder,
   bouts,
-  countForPicks,
   cellMark,
   createMatch,
   defaultMatchName,
@@ -32,7 +31,7 @@ import { Persist } from "./persist";
 import { PLAYERS_PATH, feedbackRedirect } from "./route";
 import { createBoutInput } from "./bout-input";
 import { attachSuggest, comboAttrs } from "./player-suggest";
-import { livePicks, pickedNames, suggestNames, togglePick } from "./players-domain";
+import { livePicks, matchesName, pickedNames, suggestNames, togglePick, unpickedPlayers } from "./players-domain";
 import { PLAYERS_STORAGE_KEY, rosterCache } from "./players-storage";
 import {
   $,
@@ -99,10 +98,11 @@ addEventListener("pageshow", (e) => {
   if (onTop()) refreshUi();
 });
 
-const ui: { n: number; name: string; picks: string[] } = {
+const ui: { n: number; name: string; picks: string[]; filter: string } = {
   n: 4,
   name: defaultMatchName(new Date()),
   picks: [],
+  filter: "",
 };
 
 const syncPicks = (): string[] => {
@@ -113,22 +113,52 @@ const syncPicks = (): string[] => {
 const vPick = (): string => {
   const players = roster.players();
   const k = ui.picks.length;
-  const full = k >= MAX_PLAYERS;
+  const full = k >= ui.n;
   const head = `<div class="row plh"><label id="pickl" class="m0">選手</label>${players.length ? `<span class="pcnt">${k}人選択中</span>` : ""}</div>`;
   if (!players.length)
     return `<div class="pick">${head}<p class="phint">登録した選手はいません。<a href="${PLAYERS_PATH}" class="link">選手登録</a>で登録すると、ここから選んで試合を作れます。</p></div>`;
-  const chips = players
-    .map((p) => {
-      const at = ui.picks.indexOf(p.id);
-      const on = at >= 0;
-      return `<button type="button" data-pick="${esc(p.id)}" aria-pressed="${on}"${!on && full ? " disabled" : ""}>${on ? `<span class="ord">${at + 1}</span>` : ""}${esc(p.name)}</button>`;
-    })
-    .join("");
-  const hint = full
-    ? `選べるのは${MAX_PLAYERS}人までです。`
-    : "押した順に1人目から入ります。選んだ人数より少なくするときは、選択を外してください。";
-  return `<div class="pick">${head}<div class="chips" role="group" aria-labelledby="pickl">${chips}</div><p class="phint">${hint}</p></div>`;
+  const byId = new Map(players.map((p) => [p.id, p.name]));
+  const sel = k
+    ? `<div class="psel"><span class="psl" id="psell">選択中</span><ol class="chips sel" aria-labelledby="psell">${ui.picks
+        .map((id, i) => {
+          const name = esc(byId.get(id) ?? "");
+          return `<li><span class="ord">${i + 1}</span><span class="nm">${name}</span><button type="button" data-unpick="${esc(id)}" aria-label="${name} を外す">×</button></li>`;
+        })
+        .join("")}</ol></div>`
+    : "";
+  const rest = unpickedPlayers(players, ui.picks);
+  const shown = rest.filter((p) => matchesName(p.name, ui.filter)).length;
+  const pool = rest.length
+    ? `<input type="text" id="pfilter" class="pfilter" value="${esc(ui.filter)}" placeholder="名前で絞り込み" aria-label="登録した選手を名前で絞り込み" autocomplete="off">
+<div class="chips pool" role="group" aria-labelledby="pickl">${rest
+        .map(
+          (p) =>
+            `<button type="button" data-pick="${esc(p.id)}"${matchesName(p.name, ui.filter) ? "" : " hidden"}${full ? " disabled" : ""}>${esc(p.name)}</button>`,
+        )
+        .join("")}<p class="pnone"${shown ? " hidden" : ""}>一致する選手がいません</p></div>`
+    : "";
+  const hint = !full
+    ? `人数（${ui.n}人）まで選べます。押した順に1人目から入ります。`
+    : ui.n >= MAX_PLAYERS
+      ? `人数（${ui.n}人）まで選びました。人数を減らすときは、選択中の選手を × で外してください。`
+      : `人数（${ui.n}人）まで選びました。もっと選ぶときは人数を増やしてください。人数を減らすときは、選択中の選手を × で外してください。`;
+  return `<div class="pick">${head}${sel}${pool}<p class="phint">${hint}</p></div>`;
 };
+
+const applyFilter = (): void => {
+  const names = new Map(roster.players().map((p) => [p.id, p.name]));
+  let shown = 0;
+  app.querySelectorAll<HTMLButtonElement>(".pool [data-pick]").forEach((b) => {
+    const hit = matchesName(names.get(b.dataset.pick!) ?? "", ui.filter);
+    b.hidden = !hit;
+    if (hit) shown++;
+  });
+  const none = app.querySelector<HTMLElement>(".pnone");
+  if (none) none.hidden = shown > 0;
+};
+
+const poolChips = (): HTMLButtonElement[] =>
+  [...app.querySelectorAll<HTMLButtonElement>(".pool [data-pick]")].filter((b) => !b.hidden && !b.disabled);
 
 const total = (m: Match): number => totalBouts(m.names.length);
 
@@ -273,6 +303,10 @@ document.addEventListener("keydown", (e) => {
 app.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === "mname") ui.name = t.value;
+  if (t.id === "pfilter") {
+    ui.filter = t.value;
+    applyFilter();
+  }
   if (t.id === "tname") {
     const m = cur();
     if (m) {
@@ -333,10 +367,19 @@ app.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.pick !== undefined) {
     const id = d.pick;
-    ui.picks = togglePick(livePicks(ui.picks, roster.players()), id);
-    ui.n = countForPicks(ui.n, ui.picks.length);
+    const at = poolChips().indexOf(b);
+    ui.picks = togglePick(livePicks(ui.picks, roster.players()), id, ui.n);
     render();
-    app.querySelector<HTMLElement>(`[data-pick="${CSS.escape(id)}"]`)?.focus();
+    const rest = poolChips();
+    (rest[Math.min(Math.max(at, 0), rest.length - 1)] ?? app.querySelector<HTMLElement>(`[data-unpick="${CSS.escape(id)}"]`))?.focus();
+    return;
+  }
+  if (d.unpick !== undefined) {
+    const at = [...app.querySelectorAll("[data-unpick]")].indexOf(b);
+    ui.picks = ui.picks.filter((x) => x !== d.unpick);
+    render();
+    const sel = [...app.querySelectorAll<HTMLElement>("[data-unpick]")];
+    (sel[Math.min(at, sel.length - 1)] ?? poolChips()[0])?.focus();
     return;
   }
   if (d.n) {
@@ -372,8 +415,7 @@ app.addEventListener("click", (e) => {
       return;
     }
     const picked = syncPicks();
-    const n = countForPicks(ui.n, picked.length);
-    const m = createMatch({ id: uid(), n, name: ui.name, now: new Date(), names: picked });
+    const m = createMatch({ id: uid(), n: ui.n, name: ui.name, now: new Date(), names: picked.slice(0, ui.n) });
     db.state.matches.unshift(m);
     db.touch(m.id);
     if (!db.state.matches.some((x) => x.id === m.id)) {
@@ -382,6 +424,7 @@ app.addEventListener("click", (e) => {
     }
     ui.name = defaultMatchName(new Date());
     ui.picks = [];
+    ui.filter = "";
     location.hash = "match-" + m.id;
     return;
   }
@@ -410,7 +453,7 @@ addEventListener("hashchange", () => {
   scrollTo(0, 0);
 });
 
-const FOCUS_KEYS = ["name", "c", "w", "go", "back", "n", "pick", "cell", "act"] as const;
+const FOCUS_KEYS = ["name", "c", "w", "go", "back", "n", "pick", "unpick", "cell", "act"] as const;
 
 function becomeBroken(): void {
   bi.hide();

@@ -76,10 +76,14 @@ export const rosterNamesText = (roster: Roster): string => roster.players.map((p
 
 const fold = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
-export function suggestNames(registered: readonly string[], query: string, used: readonly string[]): string[] {
+export const matchesName = (name: string, query: string): boolean => {
   const q = fold(query);
+  return !q || fold(name).includes(q);
+};
+
+export function suggestNames(registered: readonly string[], query: string, used: readonly string[]): string[] {
   const taken = new Set(used.map(rosterNameKey).filter((x) => x !== ""));
-  return registered.filter((n) => !taken.has(n) && (!q || fold(n).includes(q)));
+  return registered.filter((n) => !taken.has(n) && matchesName(n, query));
 }
 
 export const splitNameLines = (text: string): string[] => text.split(/\r\n|\n|\r/);
@@ -146,6 +150,11 @@ export function togglePick(picks: readonly string[], id: string, max: number = M
 export function livePicks(picks: readonly string[], players: readonly Player[]): string[] {
   const ids = new Set(players.map((p) => p.id));
   return picks.filter((id) => ids.has(id));
+}
+
+export function unpickedPlayers(players: readonly Player[], picks: readonly string[]): Player[] {
+  const taken = new Set(picks);
+  return players.filter((p) => !taken.has(p.id));
 }
 
 export function pickedNames(picks: readonly string[], players: readonly Player[]): string[] {

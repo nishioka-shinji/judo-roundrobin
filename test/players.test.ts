@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PLAYERS, PLAYER_NAME_MAX, countForPicks, createMatch, matchNames, normalizePlayerName } from "../src/client/domain";
+import { MAX_PLAYERS, PLAYER_NAME_MAX, createMatch, matchNames, normalizePlayerName } from "../src/client/domain";
 import {
   type Player,
   type Roster,
@@ -11,6 +11,7 @@ import {
   checkRename,
   isSortedByName,
   livePicks,
+  matchesName,
   movePlayer,
   pickedNames,
   renamePlayer,
@@ -20,6 +21,7 @@ import {
   splitNameLines,
   suggestNames,
   togglePick,
+  unpickedPlayers,
 } from "../src/client/players-domain";
 import {
   PLAYERS_STORAGE_KEY,
@@ -550,10 +552,13 @@ describe("picking registered players for a league match", () => {
     expect(livePicks(picks, [])).toEqual([]);
   });
 
-  it("raises the player count to the number of picks but never lowers it", () => {
-    expect(countForPicks(4, 0)).toBe(4);
-    expect(countForPicks(4, 6)).toBe(6);
-    expect(countForPicks(8, 3)).toBe(8);
+  it("picks no more than the player count", () => {
+    let picks = togglePick([], "a1", 3);
+    picks = togglePick(picks, "b2", 3);
+    picks = togglePick(picks, "c3", 3);
+    expect(togglePick(picks, "d4", 3)).toEqual(["a1", "b2", "c3"]);
+    expect(togglePick(picks, "d4", 5)).toEqual(["a1", "b2", "c3", "d4"]);
+    expect(togglePick(picks, "b2", 3)).toEqual(["a1", "c3"]);
   });
 
   it("fills the picked names from the first player and keeps letters for the rest", () => {
@@ -565,10 +570,31 @@ describe("picking registered players for a league match", () => {
   it("creates a match with the picked names", () => {
     const now = new Date("2026-12-01T00:00:00Z");
     const names = pickedNames(["c3", "a1", "b2"], players);
-    const m = createMatch({ id: "m1", n: countForPicks(2, names.length), name: "", now, names });
+    const m = createMatch({ id: "m1", n: 3, name: "", now, names });
     expect(m.names).toEqual(["鈴木", "山田", "佐藤"]);
     expect(createMatch({ id: "m2", n: 4, name: "", now, names }).names).toEqual(["鈴木", "山田", "佐藤", "D"]);
     expect(createMatch({ id: "m3", n: 3, name: "", now, names: [] }).names).toEqual(["A", "B", "C"]);
     expect(() => createMatch({ id: "m4", n: 2, name: "", now, names })).toThrow(RangeError);
+  });
+});
+
+describe("filtering the registered players on the league create panel", () => {
+  const players = [p("a1", "山田 太郎"), p("b2", "やまだ"), p("c3", "Suzuki"), p("d4", "佐藤")];
+
+  it("matches like the suggestion list", () => {
+    expect(matchesName("山田 太郎", "")).toBe(true);
+    expect(matchesName("山田 太郎", "  ")).toBe(true);
+    expect(matchesName("山田 太郎", "田太")).toBe(true);
+    expect(matchesName("Suzuki", "ＳＵＺ")).toBe(true);
+    expect(matchesName("Suzuki", "zuk")).toBe(true);
+    expect(matchesName("やまだ", "まだ")).toBe(true);
+    expect(matchesName("やまだ", "ヤマ")).toBe(false);
+    expect(matchesName("佐藤", "鈴木")).toBe(false);
+  });
+
+  it("lists only the players not picked yet, in registered order", () => {
+    expect(unpickedPlayers(players, ["c3", "a1"])).toEqual([p("b2", "やまだ"), p("d4", "佐藤")]);
+    expect(unpickedPlayers(players, [])).toEqual(players);
+    expect(unpickedPlayers(players, ["a1", "b2", "c3", "d4"])).toEqual([]);
   });
 });

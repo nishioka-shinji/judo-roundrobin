@@ -185,8 +185,6 @@ export function isValidPlayerCount(n: number): boolean {
   return Number.isInteger(n) && n >= MIN_PLAYERS && n <= MAX_PLAYERS;
 }
 
-export const countForPicks = (n: number, picked: number): number => Math.max(n, picked);
-
 export function matchNames(n: number, picked: readonly string[] = []): string[] {
   return Array.from({ length: n }, (_, i) => normalizePlayerName(picked[i] ?? "") || letter(i));
 }

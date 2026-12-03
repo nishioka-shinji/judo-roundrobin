@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLAYER_NAME_MAX, createMatch, normalizePlayerName } from "../src/client/domain";
+import { MAX_PLAYERS, PLAYER_NAME_MAX, createMatch, matchNames, normalizePlayerName } from "../src/client/domain";
 import {
   type Player,
   type Roster,
@@ -10,15 +10,28 @@ import {
   checkNewName,
   checkRename,
   isSortedByName,
+  livePicks,
+  matchesName,
   movePlayer,
+  pickedNames,
   renamePlayer,
   rosterNamesText,
   sortPlayersByName,
   sortedByName,
   splitNameLines,
   suggestNames,
+  togglePick,
+  unpickedPlayers,
 } from "../src/client/players-domain";
-import { PLAYERS_STORAGE_KEY, mergeRosters, parseRoster, readRosterNames, rosterCache, serializeRoster } from "../src/client/players-storage";
+import {
+  PLAYERS_STORAGE_KEY,
+  mergeRosters,
+  parseRoster,
+  readRosterNames,
+  readRosterPlayers,
+  rosterCache,
+  serializeRoster,
+} from "../src/client/players-storage";
 import { PLAYERS_PATH } from "../src/client/route";
 import { STORAGE_KEY, parseState, serializeState } from "../src/client/storage";
 import { createTeamMatch, normalizeTeamPlayerName } from "../src/client/team-domain";
@@ -409,11 +422,20 @@ describe("rosterCache", () => {
     expect(cache.names()).toEqual(["山田"]);
     cache.invalidate();
     expect(cache.names()).toEqual(["山田", "佐藤"]);
+    expect(cache.players()).toEqual([p("a1", "山田"), p("b2", "佐藤")]);
     expect(reads).toBe(2);
   });
 
   it("gives no names without storage", () => {
     expect(rosterCache(null).names()).toEqual([]);
+    expect(rosterCache(null).players()).toEqual([]);
+  });
+
+  it("reads players with their ids and ignores broken data", () => {
+    const store = (v: string | null) => ({ getItem: () => v });
+    expect(readRosterPlayers(store(serializeRoster(roster(p("a1", "山田")))))).toEqual([p("a1", "山田")]);
+    expect(readRosterPlayers(store("{broken"))).toEqual([]);
+    expect(readRosterPlayers(null)).toEqual([]);
   });
 });
 
@@ -498,5 +520,81 @@ describe("suggestNames", () => {
   it("returns nothing when no one is registered", () => {
     expect(suggestNames([], "", [])).toEqual([]);
     expect(suggestNames([], "山", [])).toEqual([]);
+  });
+});
+
+describe("picking registered players for a league match", () => {
+  const players = [p("a1", "山田"), p("b2", "佐藤"), p("c3", "鈴木"), p("d4", "高橋")];
+
+  it("toggles picks in the order they were made", () => {
+    let picks = togglePick([], "c3");
+    picks = togglePick(picks, "a1");
+    picks = togglePick(picks, "d4");
+    expect(picks).toEqual(["c3", "a1", "d4"]);
+    expect(pickedNames(picks, players)).toEqual(["鈴木", "山田", "高橋"]);
+    picks = togglePick(picks, "a1");
+    expect(picks).toEqual(["c3", "d4"]);
+    expect(togglePick(picks, "a1")).toEqual(["c3", "d4", "a1"]);
+  });
+
+  it("does not pick more than the player limit", () => {
+    const full = Array.from({ length: MAX_PLAYERS }, (_, i) => `p${i}`);
+    expect(togglePick(full, "extra")).toEqual(full);
+    expect(togglePick(full, "p3")).toHaveLength(MAX_PLAYERS - 1);
+    expect(togglePick(["a1", "b2"], "c3", 2)).toEqual(["a1", "b2"]);
+  });
+
+  it("drops players removed in another tab and follows renames", () => {
+    const picks = ["c3", "a1", "b2"];
+    const now = [p("a1", "山田 太郎"), p("c3", "鈴木")];
+    expect(livePicks(picks, now)).toEqual(["c3", "a1"]);
+    expect(pickedNames(picks, now)).toEqual(["鈴木", "山田 太郎"]);
+    expect(livePicks(picks, [])).toEqual([]);
+  });
+
+  it("picks no more than the player count", () => {
+    let picks = togglePick([], "a1", 3);
+    picks = togglePick(picks, "b2", 3);
+    picks = togglePick(picks, "c3", 3);
+    expect(togglePick(picks, "d4", 3)).toEqual(["a1", "b2", "c3"]);
+    expect(togglePick(picks, "d4", 5)).toEqual(["a1", "b2", "c3", "d4"]);
+    expect(togglePick(picks, "b2", 3)).toEqual(["a1", "c3"]);
+  });
+
+  it("fills the picked names from the first player and keeps letters for the rest", () => {
+    expect(matchNames(5, ["鈴木", "山田"])).toEqual(["鈴木", "山田", "C", "D", "E"]);
+    expect(matchNames(3)).toEqual(["A", "B", "C"]);
+    expect(matchNames(2, ["鈴木", "山田"])).toEqual(["鈴木", "山田"]);
+  });
+
+  it("creates a match with the picked names", () => {
+    const now = new Date("2026-12-01T00:00:00Z");
+    const names = pickedNames(["c3", "a1", "b2"], players);
+    const m = createMatch({ id: "m1", n: 3, name: "", now, names });
+    expect(m.names).toEqual(["鈴木", "山田", "佐藤"]);
+    expect(createMatch({ id: "m2", n: 4, name: "", now, names }).names).toEqual(["鈴木", "山田", "佐藤", "D"]);
+    expect(createMatch({ id: "m3", n: 3, name: "", now, names: [] }).names).toEqual(["A", "B", "C"]);
+    expect(() => createMatch({ id: "m4", n: 2, name: "", now, names })).toThrow(RangeError);
+  });
+});
+
+describe("filtering the registered players on the league create panel", () => {
+  const players = [p("a1", "山田 太郎"), p("b2", "やまだ"), p("c3", "Suzuki"), p("d4", "佐藤")];
+
+  it("matches like the suggestion list", () => {
+    expect(matchesName("山田 太郎", "")).toBe(true);
+    expect(matchesName("山田 太郎", "  ")).toBe(true);
+    expect(matchesName("山田 太郎", "田太")).toBe(true);
+    expect(matchesName("Suzuki", "ＳＵＺ")).toBe(true);
+    expect(matchesName("Suzuki", "zuk")).toBe(true);
+    expect(matchesName("やまだ", "まだ")).toBe(true);
+    expect(matchesName("やまだ", "ヤマ")).toBe(false);
+    expect(matchesName("佐藤", "鈴木")).toBe(false);
+  });
+
+  it("lists only the players not picked yet, in registered order", () => {
+    expect(unpickedPlayers(players, ["c3", "a1"])).toEqual([p("b2", "やまだ"), p("d4", "佐藤")]);
+    expect(unpickedPlayers(players, [])).toEqual(players);
+    expect(unpickedPlayers(players, ["a1", "b2", "c3", "d4"])).toEqual([]);
   });
 });

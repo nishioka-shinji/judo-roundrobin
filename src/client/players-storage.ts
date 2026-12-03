@@ -42,27 +42,39 @@ export interface RosterStore {
   getItem(key: string): string | null;
 }
 
-export function readRosterNames(store: RosterStore | null): string[] {
+export function readRosterPlayers(store: RosterStore | null): Player[] {
   if (!store) return [];
   try {
     const r = parseRoster(store.getItem(PLAYERS_STORAGE_KEY));
-    return r.status === "invalid" ? [] : r.state.players.map((p) => p.name);
+    return r.status === "invalid" ? [] : r.state.players;
   } catch {
     return [];
   }
 }
 
+export const readRosterNames = (store: RosterStore | null): string[] => readRosterPlayers(store).map((p) => p.name);
+
 export interface RosterCache {
+  players(): Player[];
   names(): string[];
   invalidate(): void;
 }
 
 export function rosterCache(store: RosterStore | null): RosterCache {
-  let cached: string[] | null = null;
+  let cached: { players: Player[]; names: string[] } | null = null;
+  const load = () => {
+    if (!cached) {
+      const players = readRosterPlayers(store);
+      cached = { players, names: players.map((p) => p.name) };
+    }
+    return cached;
+  };
   return {
+    players() {
+      return load().players;
+    },
     names() {
-      cached ??= readRosterNames(store);
-      return cached;
+      return load().names;
     },
     invalidate() {
       cached = null;

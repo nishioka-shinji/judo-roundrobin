@@ -1,4 +1,4 @@
-import { PLAYER_NAME_MAX, isPlayerNameTooLong, normalizePlayerName } from "./domain";
+import { MAX_PLAYERS, PLAYER_NAME_MAX, isPlayerNameTooLong, normalizePlayerName } from "./domain";
 
 export const MAX_ROSTER = 200;
 export const ROSTER_ID_MAX = 32;
@@ -76,10 +76,14 @@ export const rosterNamesText = (roster: Roster): string => roster.players.map((p
 
 const fold = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
-export function suggestNames(registered: readonly string[], query: string, used: readonly string[]): string[] {
+export const matchesName = (name: string, query: string): boolean => {
   const q = fold(query);
+  return !q || fold(name).includes(q);
+};
+
+export function suggestNames(registered: readonly string[], query: string, used: readonly string[]): string[] {
   const taken = new Set(used.map(rosterNameKey).filter((x) => x !== ""));
-  return registered.filter((n) => !taken.has(n) && (!q || fold(n).includes(q)));
+  return registered.filter((n) => !taken.has(n) && matchesName(n, query));
 }
 
 export const splitNameLines = (text: string): string[] => text.split(/\r\n|\n|\r/);
@@ -136,4 +140,27 @@ export function addPlayersMessage(r: AddPlayersResult): { text: string; ok: bool
   if (!over) return { text: head, ok: a > 0 };
   const tail = `上限の${MAX_ROSTER}人に達したため、${over}人は追加できませんでした。追加できなかった名前は欄に残しています`;
   return { text: a || reasons ? `${head}。${tail}` : tail, ok: false };
+}
+
+export function togglePick(picks: readonly string[], id: string, max: number = MAX_PLAYERS): string[] {
+  if (picks.includes(id)) return picks.filter((x) => x !== id);
+  return picks.length >= max ? [...picks] : [...picks, id];
+}
+
+export function livePicks(picks: readonly string[], players: readonly Player[]): string[] {
+  const ids = new Set(players.map((p) => p.id));
+  return picks.filter((id) => ids.has(id));
+}
+
+export function unpickedPlayers(players: readonly Player[], picks: readonly string[]): Player[] {
+  const taken = new Set(picks);
+  return players.filter((p) => !taken.has(p.id));
+}
+
+export function pickedNames(picks: readonly string[], players: readonly Player[]): string[] {
+  const byId = new Map(players.map((p) => [p.id, p.name]));
+  return picks.flatMap((id) => {
+    const name = byId.get(id);
+    return name === undefined ? [] : [name];
+  });
 }

@@ -220,3 +220,24 @@ table.rr.tm{width:100%;min-width:max-content}
 .plist .perr{grid-column:2/-1;margin:0;font-size:13px}
 .btn.mv{background:var(--bg);color:var(--ind);width:40px;padding:0;font-size:18px}
 @media(max-width:600px){.plist li.prow{grid-template-columns:1.6em 1fr}.plist .pact{grid-column:2/-1}}
+.nums button:disabled{opacity:.35;cursor:default}
+.pick{flex:1 1 100%}
+.plh{gap:4px 10px;margin-bottom:6px}
+.pcnt{font-size:13px;font-weight:700;color:var(--ind)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:inherit;font-weight:700;font-size:15px;line-height:1.3;min-height:44px;max-width:100%;padding:4px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;text-align:left;overflow-wrap:anywhere}
+.chips button:not(:disabled):hover{background:color-mix(in srgb,var(--ind) 8%,var(--bg))}
+.chips button:disabled{opacity:.4;cursor:default}
+.chips [hidden]{display:none}
+.psel{display:flex;gap:6px 10px;align-items:flex-start;margin-bottom:10px}
+.psl{flex:none;font-size:13px;font-weight:700;color:var(--sub);line-height:44px}
+.chips.sel{list-style:none;margin:0;padding:0;flex:1}
+.chips.sel li{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:4px 4px 4px 8px;border-radius:99px;background:var(--ind);color:#fff;font-weight:700;font-size:15px;line-height:1.3}
+.chips.sel .nm{overflow-wrap:anywhere}
+.chips.sel button{flex:none;min-height:0;width:36px;height:36px;padding:0;justify-content:center;border:0;background:color-mix(in srgb,#fff 18%,transparent);color:#fff;font-size:18px;font-weight:900;line-height:1}
+.chips.sel button:not(:disabled):hover{background:color-mix(in srgb,#fff 32%,transparent)}
+.chips .ord{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border-radius:99px;background:#fff;color:var(--ind);font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+.pfilter{margin-bottom:6px}
+.pool{max-height:290px;overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.pnone{margin:0;padding:8px 4px;font-size:14px;color:var(--sub)}
+.pick .phint{margin:6px 0 0}
